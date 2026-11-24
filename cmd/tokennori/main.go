@@ -28,8 +28,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 0
 	}
 	if len(args) == 0 {
-		fmt.Fprintln(stdout, "사용법: tokennori [--version] | collect [옵션] | status [옵션] | web [옵션]")
+		fmt.Fprintln(stdout, "사용법: tokennori [--version] | collect [옵션] | status [옵션] | web [옵션] | demo [옵션]")
 		return 0
+	}
+	if args[0] == "demo" {
+		return runDemo(args[1:], stdout, stderr)
 	}
 	if args[0] == "web" {
 		return runWeb(args[1:], stderr)
