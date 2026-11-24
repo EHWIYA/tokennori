@@ -1,1 +1,555 @@
-{"generated_at":1795500000,"timezone":"Asia/Seoul","last_collect":1795499990,"periods":[{"id":"today","name":"오늘","start":1795446000},{"id":"7d","name":"최근 7일","start":1794927600},{"id":"30d","name":"최근 30일","start":1792940400}],"accounts":[{"name":"계정 A","limits":[{"source":"codex","kind":"주간","limit_id":"codex","used_percent":11,"resets_at":1795660000,"observed_at":1795499990,"plan":"prolite"}],"limits_note":"","usage":{"today":{"total":{"count":1,"input":1200,"cached_input":200,"cache_write":0,"output":500,"reasoning":0},"rows":[{"tool":"CLI","model":"model-a","count":1,"input":1200,"cached_input":200,"cache_write":0,"output":500,"reasoning":0}]},"7d":{"total":{"count":1,"input":1200,"cached_input":200,"cache_write":0,"output":500,"reasoning":0},"rows":[{"tool":"CLI","model":"model-a","count":1,"input":1200,"cached_input":200,"cache_write":0,"output":500,"reasoning":0}]},"30d":{"total":{"count":1,"input":1200,"cached_input":200,"cache_write":0,"output":500,"reasoning":0},"rows":[{"tool":"CLI","model":"model-a","count":1,"input":1200,"cached_input":200,"cache_write":0,"output":500,"reasoning":0}]}}},{"name":"계정 B","limits":[],"limits_note":"Claude 한도는 MVP 3에서 추가","usage":{"today":{"total":{"count":0,"input":0,"cached_input":0,"cache_write":0,"output":0,"reasoning":0},"rows":[]},"7d":{"total":{"count":0,"input":0,"cached_input":0,"cache_write":0,"output":0,"reasoning":0},"rows":[]},"30d":{"total":{"count":0,"input":0,"cached_input":0,"cache_write":0,"output":0,"reasoning":0},"rows":[]}}}]}
+{
+  "generated_at": 1768435200,
+  "timezone": "Asia/Seoul",
+  "last_collect": 1768435200,
+  "periods": [
+    {
+      "id": "today",
+      "name": "오늘",
+      "start": 1768402800
+    },
+    {
+      "id": "7d",
+      "name": "최근 7일",
+      "start": 1767884400
+    },
+    {
+      "id": "30d",
+      "name": "최근 30일",
+      "start": 1765897200
+    }
+  ],
+  "accounts": [
+    {
+      "name": "계정 C",
+      "limits": [
+        {
+          "source": "claude",
+          "kind": "5시간",
+          "limit_id": "claude",
+          "used_percent": 92,
+          "resets_at": 1768441200,
+          "observed_at": 1768435200,
+          "plan": "demo"
+        },
+        {
+          "source": "claude",
+          "kind": "주간",
+          "limit_id": "claude",
+          "used_percent": 48,
+          "resets_at": 1768780800,
+          "observed_at": 1768435200,
+          "plan": "demo"
+        }
+      ],
+      "limits_note": "",
+      "limits_status": "",
+      "usage": {
+        "30d": {
+          "total": {
+            "count": 385,
+            "input": 710836,
+            "cached_input": 28820022,
+            "cache_write": 0,
+            "output": 730449,
+            "reasoning": 243356
+          },
+          "rows": [
+            {
+              "tool": "Claude Code",
+              "model": "assistant-pro",
+              "count": 191,
+              "input": 354864,
+              "cached_input": 14047435,
+              "cache_write": 0,
+              "output": 363770,
+              "reasoning": 121195
+            },
+            {
+              "tool": "Claude Code",
+              "model": "assistant-fast",
+              "count": 162,
+              "input": 298248,
+              "cached_input": 12575397,
+              "cache_write": 0,
+              "output": 305773,
+              "reasoning": 101870
+            },
+            {
+              "tool": "Hermes",
+              "model": "assistant-pro",
+              "count": 24,
+              "input": 42380,
+              "cached_input": 1666962,
+              "cache_write": 0,
+              "output": 45720,
+              "reasoning": 15231
+            },
+            {
+              "tool": "Hermes",
+              "model": "assistant-fast",
+              "count": 8,
+              "input": 15344,
+              "cached_input": 530228,
+              "cache_write": 0,
+              "output": 15186,
+              "reasoning": 5060
+            }
+          ]
+        },
+        "7d": {
+          "total": {
+            "count": 98,
+            "input": 180117,
+            "cached_input": 7406715,
+            "cache_write": 0,
+            "output": 186684,
+            "reasoning": 62196
+          },
+          "rows": [
+            {
+              "tool": "Claude Code",
+              "model": "assistant-pro",
+              "count": 47,
+              "input": 84208,
+              "cached_input": 3295115,
+              "cache_write": 0,
+              "output": 90074,
+              "reasoning": 30008
+            },
+            {
+              "tool": "Claude Code",
+              "model": "assistant-fast",
+              "count": 42,
+              "input": 81372,
+              "cached_input": 3560855,
+              "cache_write": 0,
+              "output": 79765,
+              "reasoning": 26575
+            },
+            {
+              "tool": "Hermes",
+              "model": "assistant-pro",
+              "count": 5,
+              "input": 6609,
+              "cached_input": 256810,
+              "cache_write": 0,
+              "output": 8727,
+              "reasoning": 2907
+            },
+            {
+              "tool": "Hermes",
+              "model": "assistant-fast",
+              "count": 4,
+              "input": 7928,
+              "cached_input": 293935,
+              "cache_write": 0,
+              "output": 8118,
+              "reasoning": 2706
+            }
+          ]
+        },
+        "today": {
+          "total": {
+            "count": 17,
+            "input": 33968,
+            "cached_input": 1453069,
+            "cache_write": 0,
+            "output": 30864,
+            "reasoning": 10282
+          },
+          "rows": [
+            {
+              "tool": "Claude Code",
+              "model": "assistant-pro",
+              "count": 8,
+              "input": 16515,
+              "cached_input": 681555,
+              "cache_write": 0,
+              "output": 15678,
+              "reasoning": 5223
+            },
+            {
+              "tool": "Claude Code",
+              "model": "assistant-fast",
+              "count": 7,
+              "input": 13931,
+              "cached_input": 596572,
+              "cache_write": 0,
+              "output": 10861,
+              "reasoning": 3618
+            },
+            {
+              "tool": "Hermes",
+              "model": "assistant-fast",
+              "count": 1,
+              "input": 2566,
+              "cached_input": 146262,
+              "cache_write": 0,
+              "output": 2565,
+              "reasoning": 855
+            },
+            {
+              "tool": "Hermes",
+              "model": "assistant-pro",
+              "count": 1,
+              "input": 956,
+              "cached_input": 28680,
+              "cache_write": 0,
+              "output": 1760,
+              "reasoning": 586
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "계정 B",
+      "limits": [
+        {
+          "source": "codex",
+          "kind": "주간",
+          "limit_id": "codex",
+          "used_percent": 71,
+          "resets_at": 1768503600,
+          "observed_at": 1768435200,
+          "plan": "demo"
+        }
+      ],
+      "limits_note": "",
+      "limits_status": "",
+      "usage": {
+        "30d": {
+          "total": {
+            "count": 416,
+            "input": 721644,
+            "cached_input": 27777546,
+            "cache_write": 0,
+            "output": 718343,
+            "reasoning": 239306
+          },
+          "rows": [
+            {
+              "tool": "CLI",
+              "model": "model-medium",
+              "count": 139,
+              "input": 241410,
+              "cached_input": 9242544,
+              "cache_write": 0,
+              "output": 245701,
+              "reasoning": 81855
+            },
+            {
+              "tool": "CLI",
+              "model": "model-large",
+              "count": 129,
+              "input": 227955,
+              "cached_input": 8688718,
+              "cache_write": 0,
+              "output": 224197,
+              "reasoning": 74688
+            },
+            {
+              "tool": "CLI",
+              "model": "model-small",
+              "count": 121,
+              "input": 198806,
+              "cached_input": 7683219,
+              "cache_write": 0,
+              "output": 198402,
+              "reasoning": 66092
+            },
+            {
+              "tool": "Hermes",
+              "model": "model-large",
+              "count": 14,
+              "input": 32229,
+              "cached_input": 1324709,
+              "cache_write": 0,
+              "output": 28091,
+              "reasoning": 9359
+            },
+            {
+              "tool": "Hermes",
+              "model": "model-medium",
+              "count": 13,
+              "input": 21244,
+              "cached_input": 838356,
+              "cache_write": 0,
+              "output": 21952,
+              "reasoning": 7312
+            }
+          ]
+        },
+        "7d": {
+          "total": {
+            "count": 104,
+            "input": 181308,
+            "cached_input": 7028551,
+            "cache_write": 0,
+            "output": 180879,
+            "reasoning": 60260
+          },
+          "rows": [
+            {
+              "tool": "CLI",
+              "model": "model-medium",
+              "count": 41,
+              "input": 71491,
+              "cached_input": 2865472,
+              "cache_write": 0,
+              "output": 67510,
+              "reasoning": 22491
+            },
+            {
+              "tool": "CLI",
+              "model": "model-large",
+              "count": 28,
+              "input": 49940,
+              "cached_input": 1835846,
+              "cache_write": 0,
+              "output": 54972,
+              "reasoning": 18316
+            },
+            {
+              "tool": "CLI",
+              "model": "model-small",
+              "count": 27,
+              "input": 42190,
+              "cached_input": 1619324,
+              "cache_write": 0,
+              "output": 43283,
+              "reasoning": 14419
+            },
+            {
+              "tool": "Hermes",
+              "model": "model-large",
+              "count": 4,
+              "input": 11257,
+              "cached_input": 432095,
+              "cache_write": 0,
+              "output": 7965,
+              "reasoning": 2653
+            },
+            {
+              "tool": "Hermes",
+              "model": "model-medium",
+              "count": 4,
+              "input": 6430,
+              "cached_input": 275814,
+              "cache_write": 0,
+              "output": 7149,
+              "reasoning": 2381
+            }
+          ]
+        },
+        "today": {
+          "total": {
+            "count": 22,
+            "input": 38899,
+            "cached_input": 1552631,
+            "cache_write": 0,
+            "output": 33269,
+            "reasoning": 11083
+          },
+          "rows": [
+            {
+              "tool": "CLI",
+              "model": "model-medium",
+              "count": 10,
+              "input": 17493,
+              "cached_input": 680613,
+              "cache_write": 0,
+              "output": 16394,
+              "reasoning": 5462
+            },
+            {
+              "tool": "CLI",
+              "model": "model-large",
+              "count": 5,
+              "input": 9004,
+              "cached_input": 329037,
+              "cache_write": 0,
+              "output": 6576,
+              "reasoning": 2191
+            },
+            {
+              "tool": "CLI",
+              "model": "model-small",
+              "count": 5,
+              "input": 7810,
+              "cached_input": 286655,
+              "cache_write": 0,
+              "output": 5951,
+              "reasoning": 1982
+            },
+            {
+              "tool": "Hermes",
+              "model": "model-large",
+              "count": 1,
+              "input": 2506,
+              "cached_input": 147854,
+              "cache_write": 0,
+              "output": 2351,
+              "reasoning": 783
+            },
+            {
+              "tool": "Hermes",
+              "model": "model-medium",
+              "count": 1,
+              "input": 2086,
+              "cached_input": 108472,
+              "cache_write": 0,
+              "output": 1997,
+              "reasoning": 665
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "계정 A",
+      "limits": [
+        {
+          "source": "codex",
+          "kind": "주간",
+          "limit_id": "codex",
+          "used_percent": 23,
+          "resets_at": 1768626000,
+          "observed_at": 1768435200,
+          "plan": "demo"
+        }
+      ],
+      "limits_note": "",
+      "limits_status": "",
+      "usage": {
+        "30d": {
+          "total": {
+            "count": 371,
+            "input": 686246,
+            "cached_input": 27863215,
+            "cache_write": 0,
+            "output": 664144,
+            "reasoning": 221258
+          },
+          "rows": [
+            {
+              "tool": "CLI",
+              "model": "model-small",
+              "count": 140,
+              "input": 254921,
+              "cached_input": 10712072,
+              "cache_write": 0,
+              "output": 255499,
+              "reasoning": 85119
+            },
+            {
+              "tool": "CLI",
+              "model": "model-large",
+              "count": 122,
+              "input": 221961,
+              "cached_input": 8822639,
+              "cache_write": 0,
+              "output": 213769,
+              "reasoning": 71216
+            },
+            {
+              "tool": "CLI",
+              "model": "model-medium",
+              "count": 109,
+              "input": 209364,
+              "cached_input": 8328504,
+              "cache_write": 0,
+              "output": 194876,
+              "reasoning": 64923
+            }
+          ]
+        },
+        "7d": {
+          "total": {
+            "count": 82,
+            "input": 145617,
+            "cached_input": 6019401,
+            "cache_write": 0,
+            "output": 152312,
+            "reasoning": 50745
+          },
+          "rows": [
+            {
+              "tool": "CLI",
+              "model": "model-small",
+              "count": 30,
+              "input": 51716,
+              "cached_input": 2067698,
+              "cache_write": 0,
+              "output": 56179,
+              "reasoning": 18718
+            },
+            {
+              "tool": "CLI",
+              "model": "model-medium",
+              "count": 25,
+              "input": 44778,
+              "cached_input": 1998673,
+              "cache_write": 0,
+              "output": 52706,
+              "reasoning": 17560
+            },
+            {
+              "tool": "CLI",
+              "model": "model-large",
+              "count": 27,
+              "input": 49123,
+              "cached_input": 1953030,
+              "cache_write": 0,
+              "output": 43427,
+              "reasoning": 14467
+            }
+          ]
+        },
+        "today": {
+          "total": {
+            "count": 13,
+            "input": 26109,
+            "cached_input": 1094824,
+            "cache_write": 0,
+            "output": 31699,
+            "reasoning": 10563
+          },
+          "rows": [
+            {
+              "tool": "CLI",
+              "model": "model-small",
+              "count": 5,
+              "input": 11941,
+              "cached_input": 474996,
+              "cache_write": 0,
+              "output": 12436,
+              "reasoning": 4145
+            },
+            {
+              "tool": "CLI",
+              "model": "model-medium",
+              "count": 4,
+              "input": 7095,
+              "cached_input": 333852,
+              "cache_write": 0,
+              "output": 10910,
+              "reasoning": 3635
+            },
+            {
+              "tool": "CLI",
+              "model": "model-large",
+              "count": 4,
+              "input": 7073,
+              "cached_input": 285976,
+              "cache_write": 0,
+              "output": 8353,
+              "reasoning": 2783
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

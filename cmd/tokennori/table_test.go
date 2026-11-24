@@ -41,7 +41,7 @@ func trimFirst(line string) string {
 }
 
 func TestDisplayWidth(t *testing.T) {
-	for s, want := range map[string]int{"abc": 3, "한글": 4, "계정 A": 9, "⚠": 1, "12.3만": 6} {
+	for s, want := range map[string]int{"abc": 3, "한글": 4, "계정 A": 6, "⚠": 1, "12.3만": 6} {
 		if got := displayWidth(s); got != want {
 			t.Fatalf("%q: %d != %d", s, got, want)
 		}
