@@ -4,7 +4,7 @@
 
 - 대상: Codex CLI, Claude Code, Hermes Agent (여러 계정)
 - 보여 주는 것: 계정별 남은 한도(%)와 초기화 시간, 모델별 토큰 사용량
-- 원칙: 기록은 실행 컴퓨터 안에서만 읽고 외부로 보내지 않는다. 실제 화면은 비공개 네트워크에서만 연다.
+- 원칙: 기록은 실행 컴퓨터 안에서만 읽고 외부로 보내지 않는다. 공식 한도 조회에는 로그인 토큰을 해당 회사에 보낸다. 실제 화면은 비공개 네트워크에서만 연다.
 
 진행 계획은 [docs/PLAN.md](docs/PLAN.md)를 따른다.
 
@@ -33,6 +33,7 @@ tokennori collect --config /home/example/config.json --db /home/example/tokennor
 
 - 저장 위치: `~/.local/share/tokennori/tokennori.db` (권한 600). 처음 한 번 전체를 읽고, 이후에는 늘어난 부분만 읽는다.
 - 토큰 기준: 입력은 캐시를 뺀 새 입력, 캐시 읽기·캐시 쓰기·출력(추론 포함)은 따로 센다.
+- 한도 %는 각 회사의 공식 사용량에서 읽기 전용으로 조회한다. 로그인 토큰을 갱신하지 않는다. 설정에 `"official_limits": false`를 넣으면 조회하지 않는다.
 - 아직 읽지 않는 것: Codex 보관 기록(`archived_sessions/`, `.jsonl.zst`).
 
 NAS 배포(비공개 주소·nginx·타이머)는 [docs/DEPLOY.md](docs/DEPLOY.md)를 따른다.

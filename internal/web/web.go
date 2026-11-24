@@ -45,11 +45,12 @@ type Limit struct {
 	Plan     string  `json:"plan"`
 }
 type Account struct {
-	Name       string            `json:"name"`
-	Limits     []Limit           `json:"limits"`
-	LimitsNote string            `json:"limits_note"`
-	Usage      map[string]*Usage `json:"usage"`
-	sources    map[string]bool
+	Name         string            `json:"name"`
+	Limits       []Limit           `json:"limits"`
+	LimitsNote   string            `json:"limits_note"`
+	LimitsStatus string            `json:"limits_status"`
+	Usage        map[string]*Usage `json:"usage"`
+	sources      map[string]bool
 }
 type Period struct {
 	ID    string `json:"id"`
@@ -204,9 +205,39 @@ func Build(db *sql.DB, c config.Config, now time.Time) (Data, error) {
 	if err != nil {
 		return d, err
 	}
+	rows, err = tx.Query(`SELECT key,value FROM meta WHERE key LIKE 'official_status:%' ORDER BY key`)
+	if err != nil {
+		return d, err
+	}
+	for rows.Next() {
+		var key, value string
+		if err = rows.Scan(&key, &value); err != nil {
+			rows.Close()
+			return d, err
+		}
+		parts := strings.SplitN(key, ":", 3)
+		if len(parts) != 3 {
+			continue
+		}
+		var status struct {
+			OK      bool   `json:"ok"`
+			Message string `json:"message"`
+		}
+		if json.Unmarshal([]byte(value), &status) == nil && !status.OK && status.Message != "" {
+			a, _ := get(parts[1], parts[2])
+			if a.LimitsStatus == "" {
+				a.LimitsStatus = status.Message
+			}
+		}
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return d, err
+	}
 	for _, a := range accounts {
-		if len(a.Limits) == 0 && a.sources["claude"] { // Hermes가 같은 Claude 계정을 써도 안내한다
-			a.LimitsNote = "Claude 한도는 MVP 3에서 추가"
+		if len(a.Limits) == 0 && a.sources["claude"] && !c.LimitsEnabled() { // Hermes가 같은 Claude 계정을 써도 안내한다
+			a.LimitsNote = "Claude 한도는 공식 조회를 켜면 보여요"
 		}
 		for _, u := range a.Usage {
 			sort.Slice(u.Rows, func(i, j int) bool {

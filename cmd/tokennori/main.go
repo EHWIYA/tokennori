@@ -10,6 +10,7 @@ import (
 	"github.com/EHWIYA/tokennori/internal/source/claude"
 	"github.com/EHWIYA/tokennori/internal/source/codex"
 	"github.com/EHWIYA/tokennori/internal/source/hermes"
+	"github.com/EHWIYA/tokennori/internal/source/official"
 	"github.com/EHWIYA/tokennori/internal/store"
 	"github.com/EHWIYA/tokennori/internal/version"
 	"github.com/EHWIYA/tokennori/internal/web"
@@ -48,6 +49,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	webDir := fs.String("web-dir", "", "웹 파일 폴더")
+	forceLimits := fs.Bool("force-limits", false, "공식 한도 강제 조회")
 	quiet := fs.Bool("quiet", false, "오류만 출력")
 	if e = fs.Parse(args[1:]); e != nil {
 		return 1
@@ -135,6 +137,34 @@ func run(args []string, stdout, stderr io.Writer) int {
 		total.Added += r.Added
 		if !*quiet {
 			fmt.Fprintf(stdout, "hermes %s (%s): 행 %d개 읽음, %d건 추가 — %.2f초\n", a.Name, a.ID, r.Rows, r.Added, time.Since(begin).Seconds())
+		}
+	}
+	if c.LimitsEnabled() {
+		for _, group := range []struct {
+			source   string
+			accounts []config.Account
+		}{{"codex", c.Codex}, {"claude", c.Claude}} {
+			for _, a := range group.accounts {
+				begin := time.Now()
+				r, err := (official.Client{}).Collect(s, group.source, a, *forceLimits)
+				if err != nil {
+					fmt.Fprintln(stderr, "한도 저장 실패:", err)
+					continue
+				}
+				line := ""
+				if r.Skipped {
+					line = "건너뜀(4분 안에 조회함)"
+				} else if r.Message != "" {
+					line = "확인 불가 — " + r.Message
+				} else {
+					line = fmt.Sprintf("공식 값 %d건 갱신 — %.2f초", r.Count, time.Since(begin).Seconds())
+				}
+				if !*quiet {
+					fmt.Fprintf(stdout, "한도  %s (%s): %s\n", a.Name, a.ID, line)
+				} else if r.Message != "" {
+					fmt.Fprintf(stderr, "한도  %s (%s): %s\n", a.Name, a.ID, line)
+				}
+			}
 		}
 	}
 	// 새 기록이 없어도 수집이 돌았다는 것을 status가 알 수 있게 남긴다.
