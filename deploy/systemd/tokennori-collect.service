@@ -1,0 +1,15 @@
+# 사용량을 한 번 모은다. 별도 상주 프로그램 없이 자원을 제한한다.
+# 되돌리려면 deploy/install.sh --uninstall을 실행한다.
+[Unit]
+Description=Tokennori 사용량 수집
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/tokennori collect --quiet
+MemoryMax=128M
+MemoryHigh=96M
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=120
+NoNewPrivileges=yes
+PrivateTmp=yes

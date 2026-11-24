@@ -15,6 +15,7 @@ type Account struct {
 	ID   string `json:"-"`
 }
 type Config struct {
+	Timezone          string    `json:"timezone"`
 	Codex             []Account `json:"codex"`
 	Claude            []Account `json:"claude"`
 	Hermes            []Account `json:"hermes"`
