@@ -20,4 +20,4 @@ regexes = [
 
 [[allowlists]]
 description = "저장소에 들어가지 않는 로컬 가상환경·캐시"
-paths = ['''(^|/)\.venv/''', '''(^|/)__pycache__/''', '''(^|/)\.pytest_cache/''']
+paths = ['''(^|/)bin/''', '''(^|/)\.venv/''', '''(^|/)__pycache__/''']

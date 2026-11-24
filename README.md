@@ -10,10 +10,12 @@
 
 ## 개발 환경
 
+Go 1.27 이상. 외부 모듈 없이 표준 라이브러리만 쓴다.
+
 ```bash
-uv venv -p 3.14 .venv && uv pip install -p .venv -e ".[dev]"
 git config core.hooksPath .githooks   # 커밋 직전 비밀값 검사 (gitleaks 필요)
-.venv/bin/pytest
+go vet ./... && go test ./...
+go build -trimpath -ldflags "-s -w" -o bin/tokennori ./cmd/tokennori
 ```
 
-> 상태: MVP 0 진행 중 (뼈대와 안전장치)
+> 상태: MVP 1 진행 중 (수집기)

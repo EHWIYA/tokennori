@@ -6,7 +6,7 @@ data/
 *.sqlite
 *.sqlite3
 *.jsonl
-!tests/fixtures/**/*.jsonl
+!testdata/**/*.jsonl
 !demo/**/*.jsonl
 
 # 계정·경로가 들어가는 로컬 설정 (저장소 밖 ~/.config/tokennori/ 사용 권장)
@@ -23,6 +23,9 @@ auth.json
 screenshots-real/
 
 # --- 개발 도구 ---
+bin/
+*.test
+*.out
 .venv/
 __pycache__/
 *.pyc
