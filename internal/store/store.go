@@ -47,7 +47,7 @@ func Open(path string) (*Store, error) {
 	}
 	db.SetMaxOpenConns(1)
 	s := &Store{db}
-	for _, q := range []string{`CREATE TABLE IF NOT EXISTS usage(source TEXT, account TEXT, event_key TEXT, model TEXT, ts INTEGER, input INTEGER, cached_input INTEGER, cache_write INTEGER, output INTEGER, reasoning INTEGER, PRIMARY KEY(source,account,event_key))`, `CREATE INDEX IF NOT EXISTS usage_ts ON usage(ts)`, `CREATE TABLE IF NOT EXISTS limits(source TEXT, account TEXT, limit_id TEXT, window TEXT, window_minutes INTEGER, used_percent REAL, resets_at INTEGER, plan_type TEXT, observed_at INTEGER, PRIMARY KEY(source,account,limit_id,window))`, `CREATE TABLE IF NOT EXISTS files(path TEXT PRIMARY KEY, source TEXT, account TEXT, inode INTEGER, size INTEGER, mtime_ns INTEGER, offset INTEGER, state TEXT, updated_at INTEGER)`, `PRAGMA user_version=1`} {
+	for _, q := range []string{`CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT)`, `CREATE TABLE IF NOT EXISTS usage(source TEXT, account TEXT, event_key TEXT, model TEXT, ts INTEGER, input INTEGER, cached_input INTEGER, cache_write INTEGER, output INTEGER, reasoning INTEGER, PRIMARY KEY(source,account,event_key))`, `CREATE INDEX IF NOT EXISTS usage_ts ON usage(ts)`, `CREATE TABLE IF NOT EXISTS limits(source TEXT, account TEXT, limit_id TEXT, window TEXT, window_minutes INTEGER, used_percent REAL, resets_at INTEGER, plan_type TEXT, observed_at INTEGER, PRIMARY KEY(source,account,limit_id,window))`, `CREATE TABLE IF NOT EXISTS files(path TEXT PRIMARY KEY, source TEXT, account TEXT, inode INTEGER, size INTEGER, mtime_ns INTEGER, offset INTEGER, state TEXT, updated_at INTEGER)`, `PRAGMA user_version=1`} {
 		if _, e = db.Exec(q); e != nil {
 			db.Close()
 			return nil, e
@@ -56,6 +56,12 @@ func Open(path string) (*Store, error) {
 	return s, nil
 }
 func (s *Store) Close() error { return s.DB.Close() }
+
+// SetMeta는 수집 시각 같은 작은 값을 저장한다.
+func (s *Store) SetMeta(key, value string) error {
+	_, e := s.DB.Exec(`INSERT INTO meta VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, key, value)
+	return e
+}
 func (s *Store) File(path string) (File, error) {
 	var f File
 	e := s.DB.QueryRow(`SELECT path,source,account,inode,size,mtime_ns,offset,state,updated_at FROM files WHERE path=?`, path).Scan(&f.Path, &f.Source, &f.Account, &f.Inode, &f.Size, &f.MtimeNS, &f.Offset, &f.State, &f.UpdatedAt)

@@ -1,0 +1,12 @@
+# 부팅 후와 마지막 수집 후에 다시 실행한다. 해제는 install.sh --uninstall.
+[Unit]
+Description=Tokennori 자동 수집 타이머
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+RandomizedDelaySec=20s
+Persistent=false
+
+[Install]
+WantedBy=timers.target
