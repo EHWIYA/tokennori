@@ -21,6 +21,7 @@ type Config struct {
 	Codex             []Account `json:"codex"`
 	Claude            []Account `json:"claude"`
 	Hermes            []Account `json:"hermes"`
+	OfficialLimits    *bool     `json:"official_limits"`
 	SkipAutoDiscovery bool      `json:"skip_auto_discovery"`
 }
 
@@ -179,3 +180,6 @@ func ExpandHome(path, home string) string {
 	}
 	return path
 }
+
+// LimitsEnabled는 설정이 없으면 공식 조회를 켠다.
+func (c Config) LimitsEnabled() bool { return c.OfficialLimits == nil || *c.OfficialLimits }

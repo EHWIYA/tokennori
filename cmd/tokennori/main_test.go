@@ -77,3 +77,41 @@ func TestCollectThreeSources(t *testing.T) {
 		}
 	}
 }
+
+func TestOfficialDisabled(t *testing.T) {
+	h := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(h, ".codex", "sessions"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	cfg := filepath.Join(h, "config.json")
+	if err := os.WriteFile(cfg, []byte(`{"official_limits":false}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var out, errs bytes.Buffer
+	code := run([]string{"collect", "--home", h, "--config", cfg, "--db", filepath.Join(h, "out.db"), "--force-limits"}, &out, &errs)
+	if code != 0 || strings.Contains(out.String(), "한도  ") {
+		t.Fatal(code, out.String(), errs.String())
+	}
+}
+
+func TestCollectOfficialFailureAndForce(t *testing.T) {
+	h := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(h, ".codex", "sessions"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	args := []string{"collect", "--quiet", "--home", h, "--config", filepath.Join(h, "missing"), "--db", filepath.Join(h, "out.db")}
+	var out, errs bytes.Buffer
+	if code := run(args, &out, &errs); code != 0 || out.Len() != 0 || !strings.Contains(errs.String(), "로그인 파일 없음") {
+		t.Fatal(code, out.String(), errs.String())
+	}
+	out.Reset()
+	errs.Reset()
+	if code := run(args, &out, &errs); code != 0 || errs.Len() != 0 {
+		t.Fatal(code, errs.String())
+	}
+	out.Reset()
+	errs.Reset()
+	if code := run(append(args, "--force-limits"), &out, &errs); code != 0 || !strings.Contains(errs.String(), "로그인 파일 없음") {
+		t.Fatal(code, errs.String())
+	}
+}

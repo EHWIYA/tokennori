@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -89,5 +90,40 @@ func TestDemo(t *testing.T) {
 	var d Data
 	if err = json.Unmarshal(b, &d); err != nil || len(d.Accounts) < 2 || len(d.Periods) != 3 {
 		t.Fatal("데모 형식", err)
+	}
+}
+
+func TestOfficialStatus(t *testing.T) {
+	s, err := store.Open(filepath.Join(t.TempDir(), "fake.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	tx, err := s.DB.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range []store.Limit{{Source: "claude", Account: "a", ID: "claude", Window: "five_hour", Minutes: 300}, {Source: "claude", Account: "a", ID: "sonnet", Window: "seven_day", Minutes: 10080}} {
+		if _, err = store.PutLimit(tx, l); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err = tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.SetMeta("official_status:claude:a", `{"at":1,"ok":false,"message":"로그인 만료"}`); err != nil {
+		t.Fatal(err)
+	}
+	d, err := Build(s.DB, config.Config{}, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := d.Accounts[0]
+	if a.LimitsStatus != "로그인 만료" || a.LimitsNote != "" || len(a.Limits) != 2 || a.Limits[0].Kind != "5시간" || a.Limits[1].Kind != "주간" {
+		t.Fatalf("%+v", a)
+	}
+	b, err := json.Marshal(a)
+	if err != nil || !strings.Contains(string(b), `"limits_status":"로그인 만료"`) {
+		t.Fatal(string(b), err)
 	}
 }

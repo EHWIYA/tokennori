@@ -2,6 +2,7 @@ package main
 
 import (
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -179,7 +180,7 @@ func writeStatus(tx *sql.Tx, out io.Writer, c config.Config, now time.Time, raw 
 			return err
 		}
 		kind := windowName(mins)
-		if id != "codex" {
+		if id != "codex" && id != "claude" {
 			kind += " (" + id + ")"
 		}
 		r := time.Unix(reset, 0).In(now.Location())
@@ -202,25 +203,32 @@ func writeStatus(tx *sql.Tx, out io.Writer, c config.Config, now time.Time, raw 
 		return err
 	}
 	rows.Close()
-	rows, err = tx.Query(`SELECT DISTINCT account FROM usage WHERE source='claude' ORDER BY account`)
+	if err = w.Flush(); err != nil {
+		return err
+	}
+	rows, err = tx.Query(`SELECT key,value FROM meta WHERE key LIKE 'official_status:%' ORDER BY key`)
 	if err != nil {
 		return err
 	}
 	for rows.Next() {
-		var a string
-		if err = rows.Scan(&a); err != nil {
+		var key, value string
+		if err = rows.Scan(&key, &value); err != nil {
 			rows.Close()
 			return err
 		}
-		name, tool := c.Label("claude", a)
-		fmt.Fprintf(w, "claude\t%s\t%s\t확인 불가 (MVP 3에서 추가)\n", name, tool)
+		parts := strings.SplitN(key, ":", 3)
+		var status struct {
+			OK      bool   `json:"ok"`
+			Message string `json:"message"`
+		}
+		if len(parts) == 3 && json.Unmarshal([]byte(value), &status) == nil && !status.OK && status.Message != "" {
+			name, _ := c.Label(parts[1], parts[2])
+			fmt.Fprintf(out, "%s: 공식 값 확인 불가: %s — 마지막으로 받은 값을 보여 줘요\n", name, status.Message)
+		}
 	}
-	if err = rows.Err(); err != nil {
-		rows.Close()
-		return err
-	}
+	err = rows.Err()
 	rows.Close()
-	if err = w.Flush(); err != nil {
+	if err != nil {
 		return err
 	}
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
