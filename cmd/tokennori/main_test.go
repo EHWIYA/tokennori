@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"database/sql"
 	"os"
 	"path/filepath"
 	"strings"
@@ -43,5 +44,36 @@ func TestCollectCommand(t *testing.T) {
 	code := run([]string{"collect", "--home", h, "--db", filepath.Join(h, "x.db"), "--config", filepath.Join(h, "missing.json")}, &out, &errOut)
 	if code != 0 || !strings.Contains(out.String(), ".codex") {
 		t.Fatalf("code=%d output=%q error=%q", code, out.String(), errOut.String())
+	}
+}
+
+func TestCollectThreeSources(t *testing.T) {
+	h := t.TempDir()
+	for _, dir := range []string{".codex/sessions", ".claude/projects/p", ".hermes"} {
+		if e := os.MkdirAll(filepath.Join(h, dir), 0700); e != nil {
+			t.Fatal(e)
+		}
+	}
+	if e := os.WriteFile(filepath.Join(h, ".claude/projects/p/a.jsonl"), []byte(`{"type":"assistant","timestamp":"2026-01-02T03:04:05Z","message":{"id":"m","model":"x","usage":{"input_tokens":2}}}`+"\n"), 0600); e != nil {
+		t.Fatal(e)
+	}
+	db, e := sql.Open("sqlite", filepath.Join(h, ".hermes/state.db"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	_, e = db.Exec(`CREATE TABLE session_model_usage(session_id TEXT, model TEXT, billing_provider TEXT, billing_base_url TEXT, billing_mode TEXT, task TEXT, input_tokens INTEGER, output_tokens INTEGER, cache_read_tokens INTEGER, cache_write_tokens INTEGER, reasoning_tokens INTEGER, last_seen REAL); INSERT INTO session_model_usage VALUES('s','m','','','','',1,2,3,4,5,1000)`)
+	if e != nil {
+		t.Fatal(e)
+	}
+	db.Close()
+	var out, errOut bytes.Buffer
+	code := run([]string{"collect", "--home", h, "--config", filepath.Join(h, "missing"), "--db", filepath.Join(h, "out.db")}, &out, &errOut)
+	if code != 0 || errOut.Len() != 0 {
+		t.Fatalf("code=%d error=%q", code, errOut.String())
+	}
+	for _, name := range []string{"codex", "claude", "hermes"} {
+		if !strings.Contains(out.String(), name) {
+			t.Fatalf("output=%q", out.String())
+		}
 	}
 }

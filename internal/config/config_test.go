@@ -21,3 +21,23 @@ func TestDiscovery(t *testing.T) {
 		t.Fatalf("%+v %v", c, e)
 	}
 }
+
+func TestMoreDiscovery(t *testing.T) {
+	h := t.TempDir()
+	for _, p := range []string{".claude/projects", ".claude-x/projects", ".claude-y", ".hermes/profiles/p1"} {
+		if e := os.MkdirAll(filepath.Join(h, p), 0700); e != nil {
+			t.Fatal(e)
+		}
+	}
+	for _, p := range []string{".hermes/state.db", ".hermes/profiles/p1/state.db"} {
+		if e := os.WriteFile(filepath.Join(h, p), nil, 0600); e != nil {
+			t.Fatal(e)
+		}
+	}
+	p := filepath.Join(h, "config.json")
+	os.WriteFile(p, []byte(`{"claude":[{"home":"~/.claude","name":"계정 A"}],"hermes":[{"home":"~/.hermes","name":"계정 B"}]}`), 0600)
+	c, e := Load(p, h)
+	if e != nil || len(c.Claude) != 2 || c.Claude[0].Name != "계정 A" || c.Claude[1].ID != ".claude-x" || len(c.Hermes) != 2 || c.Hermes[0].ID != "default" || c.Hermes[0].Name != "계정 B" || c.Hermes[1].ID != "p1" {
+		t.Fatalf("%+v %v", c, e)
+	}
+}

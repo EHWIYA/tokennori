@@ -18,7 +18,7 @@ go vet ./... && go test ./...
 go build -trimpath -ldflags "-s -w" -o bin/tokennori ./cmd/tokennori
 ```
 
-Codex 기록 수집은 다음처럼 실행한다. 기본 설정 파일이 없어도 계정을 자동으로 찾는다.
+Codex, Claude Code, Hermes 기록 수집은 다음처럼 실행한다. 기본 설정 파일이 없어도 계정을 자동으로 찾는다.
 
 ```bash
 tokennori collect
@@ -28,7 +28,7 @@ tokennori collect --config /home/example/config.json --db /home/example/tokennor
 설정 예시 (`config.json`, 가짜 경로):
 
 ```json
-{"codex": [{"home": "/home/example/.codex", "name": "계정 A"}], "skip_auto_discovery": false}
+{"codex": [{"home": "/home/example/.codex", "name": "계정 A"}], "claude": [{"home": "/home/example/.claude", "name": "계정 A"}], "hermes": [{"home": "/home/example/.hermes", "name": "계정 A"}], "skip_auto_discovery": false}
 ```
 
 - 저장 위치: `~/.local/share/tokennori/tokennori.db` (권한 600). 처음 한 번 전체를 읽고, 이후에는 늘어난 부분만 읽는다.
