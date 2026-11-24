@@ -8,4 +8,12 @@
 
 진행 계획은 [docs/PLAN.md](docs/PLAN.md)를 따른다.
 
-> 상태: 계획 단계 (MVP 0 준비 중)
+## 개발 환경
+
+```bash
+uv venv -p 3.14 .venv && uv pip install -p .venv -e ".[dev]"
+git config core.hooksPath .githooks   # 커밋 직전 비밀값 검사 (gitleaks 필요)
+.venv/bin/pytest
+```
+
+> 상태: MVP 0 진행 중 (뼈대와 안전장치)

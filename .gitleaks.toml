@@ -1,0 +1,23 @@
+# 기본 규칙(토큰·키 등) + 이 프로젝트 전용 규칙.
+title = "tokennori"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "real-email-address"
+description = "실제 이메일 주소 (계정 정보 유출 방지)"
+regex = '''[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'''
+keywords = ["@"]
+
+[[rules.allowlists]]
+description = "공개해도 되는 예시·noreply 주소"
+regexTarget = "match"
+regexes = [
+  '''@users\.noreply\.github\.com$''',
+  '''@example\.(com|org|net)$''',
+]
+
+[[allowlists]]
+description = "저장소에 들어가지 않는 로컬 가상환경·캐시"
+paths = ['''(^|/)\.venv/''', '''(^|/)__pycache__/''', '''(^|/)\.pytest_cache/''']
