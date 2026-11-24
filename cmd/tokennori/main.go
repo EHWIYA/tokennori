@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"github.com/EHWIYA/tokennori/internal/config"
 	"github.com/EHWIYA/tokennori/internal/lock"
+	"github.com/EHWIYA/tokennori/internal/source/claude"
 	"github.com/EHWIYA/tokennori/internal/source/codex"
+	"github.com/EHWIYA/tokennori/internal/source/hermes"
 	"github.com/EHWIYA/tokennori/internal/store"
 	"github.com/EHWIYA/tokennori/internal/version"
 	"io"
@@ -97,6 +99,39 @@ func run(args []string, stdout, stderr io.Writer) int {
 		total.Skipped += r.Skipped
 		if !*quiet {
 			fmt.Fprintf(stdout, "codex  %s (%s): 파일 %d개 중 새로 읽음 %d개, 응답 %d건 추가, 한도 %d건 갱신, 건너뛴 줄 %d — %.2f초\n", a.Name, a.ID, r.Files, r.Read, r.Added, r.Limits, r.Skipped, time.Since(begin).Seconds())
+		}
+	}
+	for _, a := range c.Claude {
+		begin := time.Now()
+		r, err := claude.Collect(s, a)
+		if err != nil {
+			fmt.Fprintln(stderr, err)
+			return 1
+		}
+		for _, x := range r.Errors {
+			fmt.Fprintln(stderr, x)
+		}
+		total.Files += r.Files
+		total.Read += r.Read
+		total.Added += r.Added
+		total.Skipped += r.Skipped
+		if !*quiet {
+			fmt.Fprintf(stdout, "claude %s (%s): 파일 %d개 중 새로 읽음 %d개, 응답 %d건 추가, 건너뛴 줄 %d — %.2f초\n", a.Name, a.ID, r.Files, r.Read, r.Added, r.Skipped, time.Since(begin).Seconds())
+		}
+	}
+	for _, a := range c.Hermes {
+		begin := time.Now()
+		r, err := hermes.Collect(s, a)
+		if err != nil {
+			fmt.Fprintln(stderr, err)
+			return 1
+		}
+		for _, x := range r.Errors {
+			fmt.Fprintln(stderr, x)
+		}
+		total.Added += r.Added
+		if !*quiet {
+			fmt.Fprintf(stdout, "hermes %s (%s): 행 %d개 읽음, %d건 추가 — %.2f초\n", a.Name, a.ID, r.Rows, r.Added, time.Since(begin).Seconds())
 		}
 	}
 	if !*quiet {
