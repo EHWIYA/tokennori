@@ -9,7 +9,7 @@
 | 수집 | 사용자 타이머 `tokennori-collect.timer`가 5분마다 `tokennori collect --quiet` 실행 (`deploy/install.sh`) |
 | 화면 파일 | 설정 `web_dir`(예: `/var/www/tokennori`)에 `index.html`·`data.json`을 만든다. 상주 프로그램 없음 |
 | 웹 서버 | 기존 nginx가 정적 파일로 제공. 허용 주소만 열고 나머지는 403 ([nginx 예시](../deploy/nginx/tokennori.conf.example)) |
-| 이름 찾기 | Tailscale 기기: Split DNS(`example.com` → NAS dnsmasq)에서 Tailscale IP로 답함. 공개 DNS 레코드는 인증서 발급용 |
+| 이름 찾기 | Tailscale 기기: Split DNS(`<도메인>` → NAS dnsmasq)에서 Tailscale IP로 답함. 공개 DNS 레코드는 인증서 발급용 |
 | 인증서 | Let's Encrypt (`certbot --nginx`), 기존 인증서와 같은 자동 갱신 |
 
 ## 처음 설정 순서
