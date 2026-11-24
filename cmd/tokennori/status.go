@@ -105,29 +105,6 @@ func runStatus(args []string, out, errout io.Writer) int {
 	return 0
 }
 
-func accountName(c config.Config, source, id string) string {
-	accounts := c.Codex
-	switch source {
-	case "claude":
-		accounts = c.Claude
-	case "hermes":
-		accounts = c.Hermes
-	}
-	base, provider := id, ""
-	if source == "hermes" {
-		base, provider, _ = strings.Cut(id, ":")
-	}
-	for _, a := range accounts {
-		if a.ID == base {
-			base = a.Name
-			break
-		}
-	}
-	if provider != "" {
-		return base + " · " + provider
-	}
-	return base
-}
 func relative(d time.Duration, future bool) string {
 	if d < 0 {
 		d = 0
@@ -188,7 +165,7 @@ func number(n int64, raw bool) string {
 func writeStatus(tx *sql.Tx, out io.Writer, c config.Config, now time.Time, raw bool) error {
 	fmt.Fprintf(out, "Tokennori 상태 — %s (%s)\n\n[한도] 회사가 준 값만 표시\n", now.Format("2006-01-02 15:04"), now.Location())
 	w := newTable(out)
-	fmt.Fprintln(w, "출처\t계정\t종류\t사용\t초기화\t기준 시각")
+	fmt.Fprintln(w, "출처\t계정\t도구\t종류\t사용\t초기화\t기준 시각")
 	rows, err := tx.Query(`SELECT source,account,limit_id,window_minutes,used_percent,resets_at,observed_at FROM limits ORDER BY source,account,limit_id,window_minutes`)
 	if err != nil {
 		return err
@@ -217,7 +194,8 @@ func writeStatus(tx *sql.Tx, out io.Writer, c config.Config, now time.Time, raw 
 		if now.Sub(o) > 24*time.Hour {
 			obs += " ⚠ 오래됨"
 		}
-		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\n", source, accountName(c, source, account), kind, percent, resetText, obs)
+		name, tool := c.Label(source, account)
+		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", source, name, tool, kind, percent, resetText, obs)
 	}
 	if err = rows.Err(); err != nil {
 		rows.Close()
@@ -234,7 +212,8 @@ func writeStatus(tx *sql.Tx, out io.Writer, c config.Config, now time.Time, raw 
 			rows.Close()
 			return err
 		}
-		fmt.Fprintf(w, "claude\t%s\t확인 불가 (MVP 3에서 추가)\n", accountName(c, "claude", a))
+		name, tool := c.Label("claude", a)
+		fmt.Fprintf(w, "claude\t%s\t%s\t확인 불가 (MVP 3에서 추가)\n", name, tool)
 	}
 	if err = rows.Err(); err != nil {
 		rows.Close()
@@ -251,7 +230,7 @@ func writeStatus(tx *sql.Tx, out io.Writer, c config.Config, now time.Time, raw 
 	}{{"오늘", today}, {"최근 7일", today.AddDate(0, 0, -6)}} {
 		fmt.Fprintf(out, "\n[토큰] %s (%s 00:00부터)\n", p.name, p.start.Format("01-02"))
 		w = newTable(out)
-		fmt.Fprintln(w, "출처\t계정\t모델\t건수\t새 입력\t캐시 읽기\t캐시 쓰기\t출력")
+		fmt.Fprintln(w, "출처\t계정\t도구\t모델\t건수\t새 입력\t캐시 읽기\t캐시 쓰기\t출력")
 		rows, err = tx.Query(`SELECT source,account,model,COUNT(*),SUM(input),SUM(cached_input),SUM(cache_write),SUM(output) FROM usage WHERE ts>=? AND ts<=? GROUP BY source,account,model ORDER BY source,account,SUM(output) DESC,model`, p.start.Unix(), now.Unix())
 		if err != nil {
 			return err
@@ -268,7 +247,8 @@ func writeStatus(tx *sql.Tx, out io.Writer, c config.Config, now time.Time, raw 
 			for i := range n {
 				total[i] += n[i]
 			}
-			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", source, accountName(c, source, account), model, number(n[0], raw), number(n[1], raw), number(n[2], raw), number(n[3], raw), number(n[4], raw))
+			name, tool := c.Label(source, account)
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", source, name, tool, model, number(n[0], raw), number(n[1], raw), number(n[2], raw), number(n[3], raw), number(n[4], raw))
 			count++
 		}
 		if err = rows.Err(); err != nil {
@@ -279,7 +259,7 @@ func writeStatus(tx *sql.Tx, out io.Writer, c config.Config, now time.Time, raw 
 		if count == 0 {
 			fmt.Fprintln(w, "기록 없음")
 		} else {
-			fmt.Fprintf(w, "합계\t\t\t%s\t%s\t%s\t%s\t%s\n", number(total[0], raw), number(total[1], raw), number(total[2], raw), number(total[3], raw), number(total[4], raw))
+			fmt.Fprintf(w, "합계\t\t\t\t%s\t%s\t%s\t%s\t%s\n", number(total[0], raw), number(total[1], raw), number(total[2], raw), number(total[3], raw), number(total[4], raw))
 		}
 		if err = w.Flush(); err != nil {
 			return err

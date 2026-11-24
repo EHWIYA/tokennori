@@ -12,6 +12,7 @@ import (
 	"github.com/EHWIYA/tokennori/internal/source/hermes"
 	"github.com/EHWIYA/tokennori/internal/store"
 	"github.com/EHWIYA/tokennori/internal/version"
+	"github.com/EHWIYA/tokennori/internal/web"
 	"io"
 	"os"
 	"path/filepath"
@@ -26,8 +27,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 0
 	}
 	if len(args) == 0 {
-		fmt.Fprintln(stdout, "사용법: tokennori [--version] | collect [옵션] | status [옵션]")
+		fmt.Fprintln(stdout, "사용법: tokennori [--version] | collect [옵션] | status [옵션] | web [옵션]")
 		return 0
+	}
+	if args[0] == "web" {
+		return runWeb(args[1:], stderr)
 	}
 	if args[0] == "status" {
 		return runStatus(args[1:], stdout, stderr)
@@ -43,6 +47,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, e)
 		return 1
 	}
+	webDir := fs.String("web-dir", "", "웹 파일 폴더")
 	quiet := fs.Bool("quiet", false, "오류만 출력")
 	if e = fs.Parse(args[1:]); e != nil {
 		return 1
@@ -136,6 +141,18 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if e = s.SetMeta("last_collect", strconv.FormatInt(time.Now().Unix(), 10)); e != nil {
 		fmt.Fprintln(stderr, e)
 		return 1
+	}
+	dir := c.WebDir
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == "web-dir" {
+			dir = *webDir
+		}
+	})
+	if dir != "" {
+		if e = web.Write(s.DB, c, config.ExpandHome(dir, *homeFlag), time.Now()); e != nil {
+			fmt.Fprintln(stderr, "웹 파일 쓰기:", e)
+			return 1
+		}
 	}
 	if !*quiet {
 		fmt.Fprintf(stdout, "합계: 파일 %d개, 새로 읽음 %d개, 응답 %d건 추가, 한도 %d건 갱신, 건너뛴 줄 %d — %.2f초\n", total.Files, total.Read, total.Added, total.Limits, total.Skipped, time.Since(start).Seconds())

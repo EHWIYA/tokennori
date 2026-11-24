@@ -27,7 +27,7 @@ func TestStatus(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "test.db")
 	cfg := filepath.Join(dir, "config.json")
-	if err := os.WriteFile(cfg, []byte(`{"timezone":"Asia/Seoul","skip_auto_discovery":true,"codex":[{"home":"codex-a","name":"계정 A"}],"hermes":[{"home":"hermes-a","name":"계정 H"}]}`), 0600); err != nil {
+	if err := os.WriteFile(cfg, []byte(`{"timezone":"Asia/Seoul","skip_auto_discovery":true,"codex":[{"home":"codex-a","name":"계정 A"}],"hermes":[{"home":"hermes-a","name":"계정 H","providers":{"provider":"계정 A"}}]}`), 0600); err != nil {
 		t.Fatal(err)
 	}
 	s, err := store.Open(path)
@@ -70,7 +70,7 @@ func TestStatus(t *testing.T) {
 		t.Fatalf("code %d: %s", code, errout.String())
 	}
 	text := out.String()
-	for _, want := range []string{"주간", "11%", "1일 17시간 뒤", "초기화됨 — 새 값 대기", "⚠ 오래됨", "계정 A", "계정 H · provider", "확인 불가 (MVP 3에서 추가)", "12.3만", "마지막 수집: 11-24 16:39 (1분 전)"} {
+	for _, want := range []string{"주간", "11%", "1일 17시간 뒤", "초기화됨 — 새 값 대기", "⚠ 오래됨", "계정 A", "도구", "CLI", "계정 H", "Claude Code", "확인 불가 (MVP 3에서 추가)", "12.3만", "마지막 수집: 11-24 16:39 (1분 전)"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("없음 %q:\n%s", want, text)
 		}
