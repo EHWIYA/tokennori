@@ -1,0 +1,66 @@
+# 예시: 주소·IP는 가짜 값이다. 443 블록과 http→https 이동은 certbot --nginx가 추가한 형태다.
+# certbot은 `listen 443 ssl;`(모든 주소)로 넣으므로 Tailscale·LAN·localhost 주소로 바꿔 둔다.
+# Tokennori 사용량 화면 (정적 파일, Tailscale·집 LAN 전용)
+# 파일: /var/www/tokennori (tokennori collect가 5분마다 갱신)
+# 저장소 안내: docs/DEPLOY.md
+server {
+    server_name tokennori.example.com;
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
+    access_log /var/log/nginx/tokennori-access.log;
+    error_log /var/log/nginx/tokennori-error.log;
+
+    root /var/www/tokennori;
+    index index.html;
+    add_header X-Robots-Tag "noindex, nofollow" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy no-referrer always;
+
+    location / {
+        allow 100.64.0.0/10;
+        allow 127.0.0.1;
+        allow ::1;
+        allow 192.168.0.0/24;
+        deny all;
+        try_files $uri $uri/ =404;
+    }
+
+    location = /data.json {
+        allow 100.64.0.0/10;
+        allow 127.0.0.1;
+        allow ::1;
+        allow 192.168.0.0/24;
+        deny all;
+        add_header Cache-Control "no-store" always;
+        add_header X-Robots-Tag "noindex, nofollow" always;
+        add_header X-Content-Type-Options nosniff always;
+    }
+
+    listen 100.64.0.1:443 ssl; # managed by Certbot
+    listen 192.168.0.2:443 ssl; # managed by Certbot
+    listen 127.0.0.1:443 ssl; # managed by Certbot
+    ssl_certificate /etc/letsencrypt/live/tokennori.example.com/fullchain.pem; # managed by Certbot
+    ssl_certificate_key /etc/letsencrypt/live/tokennori.example.com/privkey.pem; # managed by Certbot
+    include /etc/letsencrypt/options-ssl-nginx.conf; # managed by Certbot
+    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem; # managed by Certbot
+
+}
+
+server {
+    if ($host = tokennori.example.com) {
+        return 301 https://$host$request_uri;
+    } # managed by Certbot
+
+
+    server_name tokennori.example.com;
+
+    listen 100.64.0.1:80;
+    listen 192.168.0.2:80;
+    listen 127.0.0.1:80;
+    return 404; # managed by Certbot
+
+
+}

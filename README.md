@@ -35,7 +35,9 @@ tokennori collect --config /home/example/config.json --db /home/example/tokennor
 - 토큰 기준: 입력은 캐시를 뺀 새 입력, 캐시 읽기·캐시 쓰기·출력(추론 포함)은 따로 센다.
 - 아직 읽지 않는 것: Codex 보관 기록(`archived_sessions/`, `.jsonl.zst`).
 
-> 상태: MVP 1 진행 중 (수집기)
+NAS 배포(비공개 주소·nginx·타이머)는 [docs/DEPLOY.md](docs/DEPLOY.md)를 따른다.
+
+> 상태: MVP 2 진행 중 (웹 화면)
 
 ## 상태 확인과 자동 수집
 
