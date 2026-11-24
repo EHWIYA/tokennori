@@ -1,0 +1,7 @@
+#!/bin/sh
+# 커밋 직전 비밀값 검사. 설치: git config core.hooksPath .githooks
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "gitleaks가 없어 커밋을 막습니다. 설치 후 다시 시도하세요." >&2
+  exit 1
+fi
+exec gitleaks git --pre-commit --staged --redact --no-banner --config .gitleaks.toml .
