@@ -50,13 +50,23 @@ tokennori status --tz Asia/Seoul --raw
 Tokennori 상태 — 2026-11-24 16:40 (Asia/Seoul)
 
 [한도] 회사가 준 값만 표시
-출처    계정    종류    사용    초기화
-codex   계정 A  주간    11%     11-26 09:46 (1일 17시간 뒤)
+출처    계정    도구  종류    사용    초기화
+codex   계정 A  CLI   주간    11%     11-26 09:46 (1일 17시간 뒤)
 
 [토큰] 오늘 (11-24 00:00부터)
-출처    계정    모델     건수  새 입력  캐시 읽기  캐시 쓰기  출력
-codex   계정 A  model-x  120   1.2만    340.5만    0          8.1만
+출처    계정    도구  모델     건수  새 입력  캐시 읽기  캐시 쓰기  출력
+codex   계정 A  CLI   model-x  120   1.2만    340.5만    0          8.1만
 ```
 
 시간대를 지정하지 않으면 시스템 지역 시간을 쓴다. 자동 수집을 설치하거나 해제하려면
 각각 `deploy/install.sh`, `deploy/install.sh --uninstall`을 실행한다. 해제해도 DB는 남는다.
+
+## 웹 화면 만들기
+
+설정에 웹 폴더와 Hermes의 청구 경로별 구독 이름을 적는다. 이름이 같은 기록은 한 계정에 모인다.
+
+```json
+{"timezone":"Asia/Seoul","web_dir":"~/tokennori-web","hermes":[{"home":"~/.hermes","name":"Hermes","providers":{"anthropic":"계정 C","openai-codex":"계정 B"}}]}
+```
+
+`tokennori collect`가 끝나면 폴더에 `index.html`과 `data.json`을 만든다. 이미 수집한 기록으로 화면만 만들려면 `tokennori web --web-dir ~/tokennori-web`을 실행한다. `--web-dir`은 설정값보다 우선한다. 웹 서버로 해당 폴더를 제공하고 비공개 네트워크에서 연다. 가짜 예시는 `testdata/web/data.json`이다.

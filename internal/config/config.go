@@ -10,11 +10,13 @@ import (
 )
 
 type Account struct {
-	Home string `json:"home"`
-	Name string `json:"name"`
-	ID   string `json:"-"`
+	Home      string            `json:"home"`
+	Name      string            `json:"name"`
+	ID        string            `json:"-"`
+	Providers map[string]string `json:"providers,omitempty"`
 }
 type Config struct {
+	WebDir            string    `json:"web_dir"`
 	Timezone          string    `json:"timezone"`
 	Codex             []Account `json:"codex"`
 	Claude            []Account `json:"claude"`
@@ -132,4 +134,48 @@ func Load(path, home string) (Config, error) {
 	}
 	c.Hermes = accounts
 	return c, nil
+}
+
+// Label은 저장된 계정을 구독 이름과 도구 이름으로 바꾼다.
+func (c Config) Label(source, id string) (string, string) {
+	accounts, tool := c.Codex, "CLI"
+	if source == "claude" {
+		accounts, tool = c.Claude, "Claude Code"
+	}
+	base, provider := id, ""
+	if source == "hermes" {
+		accounts = c.Hermes
+		base, provider, _ = strings.Cut(id, ":")
+		tool = base
+	}
+	name := base
+	for _, a := range accounts {
+		if a.ID == base {
+			if a.Name != "" {
+				name = a.Name
+			}
+			if source == "hermes" {
+				tool = name
+				if v := a.Providers[provider]; v != "" {
+					return v, tool
+				}
+			}
+			break
+		}
+	}
+	if source == "hermes" && provider != "" {
+		name += " · " + provider
+	}
+	return name, tool
+}
+
+// ExpandHome은 물결표로 시작하는 경로를 확장한다.
+func ExpandHome(path, home string) string {
+	if path == "~" {
+		return home
+	}
+	if strings.HasPrefix(path, "~/") {
+		return filepath.Join(home, path[2:])
+	}
+	return path
 }
