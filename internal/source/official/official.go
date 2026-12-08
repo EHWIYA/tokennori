@@ -22,6 +22,7 @@ const codexURL = "https://chatgpt.com/backend-api/wham/usage"
 const claudeURL = "https://api.anthropic.com/api/oauth/usage"
 
 type Status struct {
+	Since   int64  `json:"since,omitempty"`
 	At      int64  `json:"at"`
 	OK      bool   `json:"ok"`
 	Message string `json:"message"`
@@ -64,6 +65,9 @@ func (c Client) Collect(s *store.Store, source string, a config.Account, force b
 	}
 	defer tx.Rollback()
 	for _, l := range limits {
+		if err := store.ObservePeriod(tx, l); err != nil {
+			return result, err
+		}
 		updated, e := store.PutLimit(tx, l)
 		if e != nil {
 			return result, e
@@ -72,8 +76,26 @@ func (c Client) Collect(s *store.Store, source string, a config.Account, force b
 			result.Count++
 		}
 	}
-	status, _ := json.Marshal(Status{At: ts, OK: msg == "", Message: msg})
-	for k, v := range map[string]string{key: strconv.FormatInt(ts, 10), "official_status:" + source + ":" + a.ID: string(status)} {
+	statusKey := "official_status:" + source + ":" + a.ID
+	state := Status{At: ts, OK: msg == "", Message: msg}
+	if !state.OK {
+		var raw string
+		err = tx.QueryRow("SELECT value FROM meta WHERE key=?", statusKey).Scan(&raw)
+		if err != nil && err != sql.ErrNoRows {
+			return result, err
+		}
+		var prior Status
+		state.Since = ts
+		if json.Unmarshal([]byte(raw), &prior) == nil && !prior.OK {
+			if prior.Since > 0 {
+				state.Since = prior.Since
+			} else if prior.At > 0 {
+				state.Since = prior.At
+			}
+		}
+	}
+	status, _ := json.Marshal(state)
+	for k, v := range map[string]string{key: strconv.FormatInt(ts, 10), statusKey: string(status)} {
 		if _, err = tx.Exec(`INSERT INTO meta VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, k, v); err != nil {
 			return result, err
 		}
@@ -146,8 +168,11 @@ func (c Client) fetch(source string, a config.Account, now time.Time) ([]store.L
 		return nil, "확인 불가: 네트워크 오류"
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode == 401 || resp.StatusCode == 403 {
-		return nil, "로그인 만료 또는 권한 없음"
+	if resp.StatusCode == 401 {
+		return nil, "로그인 만료 · CLI에서 다시 로그인하세요"
+	}
+	if resp.StatusCode == 403 {
+		return nil, "조회 권한 없음 · CLI에서 계정 권한을 확인하세요"
 	}
 	if resp.StatusCode == 429 {
 		return nil, "조회 제한(잠시 뒤 다시)"
@@ -165,9 +190,9 @@ func (c Client) fetch(source string, a config.Account, now time.Time) ([]store.L
 	}
 	if source == "codex" {
 		type window struct {
-			Used    float64 `json:"used_percent"`
-			Seconds int64   `json:"limit_window_seconds"`
-			Reset   int64   `json:"reset_at"`
+			Used    *float64 `json:"used_percent"`
+			Seconds int64    `json:"limit_window_seconds"`
+			Reset   int64    `json:"reset_at"`
 		}
 		type rate struct {
 			Primary   *window `json:"primary_window"`
@@ -190,8 +215,8 @@ func (c Client) fetch(source string, a config.Account, now time.Time) ([]store.L
 					name string
 					v    *window
 				}{{"primary", x.r.Primary}, {"secondary", x.r.Secondary}} {
-					if w.v != nil {
-						makeLimit(x.id, w.name, w.v.Seconds/60, w.v.Used, w.v.Reset, v.Plan)
+					if w.v != nil && w.v.Used != nil && w.v.Seconds > 0 && w.v.Reset > 0 && *w.v.Used >= 0 && *w.v.Used <= 100 {
+						makeLimit(x.id, w.name, w.v.Seconds/60, *w.v.Used, w.v.Reset, v.Plan)
 					}
 				}
 			}
@@ -216,7 +241,7 @@ func (c Client) fetch(source string, a config.Account, now time.Time) ([]store.L
 				Used  *float64 `json:"utilization"`
 				Reset *string  `json:"resets_at"`
 			}
-			if json.Unmarshal(raw, &w) != nil || w.Used == nil || w.Reset == nil {
+			if json.Unmarshal(raw, &w) != nil || w.Used == nil || w.Reset == nil || *w.Used < 0 || *w.Used > 100 {
 				continue
 			}
 			t, e := time.Parse(time.RFC3339Nano, *w.Reset)
@@ -224,6 +249,9 @@ func (c Client) fetch(source string, a config.Account, now time.Time) ([]store.L
 				makeLimit(id, win, mins, *w.Used, t.Unix(), "")
 			}
 		}
+	}
+	if len(limits) == 0 {
+		return nil, "확인 불가: 응답에 한도 없음"
 	}
 	return limits, ""
 }

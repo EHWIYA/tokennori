@@ -27,6 +27,8 @@ type state struct {
 	Creator    string `json:"creator_account_id"`
 	HasRecords bool   `json:"has_records"`
 	LastTotal  *int64 `json:"last_total,omitempty"`
+	// Cwd는 마지막으로 본 작업 폴더다. 이어 읽을 때도 이어서 쓴다.
+	Cwd string `json:"cwd,omitempty"`
 }
 type tokens struct {
 	Input     int64 `json:"input_tokens"`
@@ -41,6 +43,7 @@ type record struct {
 	Type      string `json:"type"`
 	Payload   struct {
 		Model      string  `json:"model"`
+		Cwd        string  `json:"cwd"`
 		Creator    string  `json:"creator_account_id"`
 		ResponseID string  `json:"response_id"`
 		Usage      *tokens `json:"usage"`
@@ -173,15 +176,21 @@ func readFile(s *store.Store, a config.Account, path, rel string) (Result, error
 		switch rec.Type {
 		case "session_meta":
 			st.Creator = p.Creator
+			if p.Cwd != "" {
+				st.Cwd = p.Cwd
+			}
 		case "turn_context":
 			st.Model = p.Model
+			if p.Cwd != "" {
+				st.Cwd = p.Cwd
+			}
 		case "token_usage_record":
 			st.HasRecords = true
 			if p.ResponseID == "" || p.Usage == nil {
 				result.Skipped++
 				continue
 			}
-			added, err := putUsage(tx, a.ID, "resp:"+p.ResponseID, st.Model, ts, *p.Usage)
+			added, err := putUsage(tx, a.ID, "resp:"+p.ResponseID, st.Model, st.Cwd, ts, *p.Usage)
 			if err != nil {
 				return Result{}, err
 			}
@@ -216,7 +225,7 @@ func readFile(s *store.Store, a config.Account, path, rel string) (Result, error
 			if !st.HasRecords && p.Info != nil && p.Info.Total != nil && p.Info.Last != nil {
 				total := p.Info.Total.Total
 				if st.LastTotal == nil || *st.LastTotal != total {
-					added, err := putUsage(tx, a.ID, fmt.Sprintf("tc:%s:%d", rel, total), st.Model, ts, *p.Info.Last)
+					added, err := putUsage(tx, a.ID, fmt.Sprintf("tc:%s:%d", rel, total), st.Model, st.Cwd, ts, *p.Info.Last)
 					if err != nil {
 						return Result{}, err
 					}
@@ -243,7 +252,7 @@ func readFile(s *store.Store, a config.Account, path, rel string) (Result, error
 	}
 	return result, nil
 }
-func putUsage(tx *sql.Tx, account, key, model string, ts int64, t tokens) (bool, error) {
+func putUsage(tx *sql.Tx, account, key, model, cwd string, ts int64, t tokens) (bool, error) {
 	if model == "" {
 		model = "알 수 없음"
 	}
@@ -252,7 +261,7 @@ func putUsage(tx *sql.Tx, account, key, model string, ts int64, t tokens) (bool,
 	if input < 0 {
 		input = 0
 	}
-	return store.PutUsage(tx, store.Usage{Source: "codex", Account: account, Key: key, Model: model, TS: ts, Input: input, CachedInput: t.Cached, CacheWrite: t.Write, Output: t.Output, Reasoning: t.Reasoning})
+	return store.PutUsage(tx, store.Usage{Source: "codex", Account: account, Key: key, Model: model, Cwd: cwd, TS: ts, Input: input, CachedInput: t.Cached, CacheWrite: t.Write, Output: t.Output, Reasoning: t.Reasoning})
 }
 
 // 앞부분만 살펴 대상이 아닌 긴 줄을 메모리에 쌓지 않는다.

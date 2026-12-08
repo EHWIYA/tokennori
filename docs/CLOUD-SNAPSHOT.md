@@ -1,4 +1,17 @@
-# 클라우드 이전 1단계: 집계 전송 계약 v1
+# 클라우드 대시보드
+
+NAS 수집기 → 쓰기 전용 API → PostgreSQL 최신 집계 → 보호된 조회 화면
+
+- 수집기는 `TOKENNORI_CLOUD_SNAPSHOT_URL` 또는 `cloud_snapshot_url`에 HTTPS `/api/snapshot`을 지정할 때만 전송한다. systemd는 `LoadCredential`로 `writer`와 `pseudonym`을 전달한다. systemd 밖에서는 `TOKENNORI_CLOUD_WRITE_TOKEN`과 `TOKENNORI_CLOUD_PSEUDONYM_KEY`를 사용한다.
+- 계정·프로젝트·모델은 가명으로 전송한다. 원본 로그와 경로, 로그인 정보, 푸시 키는 전송하지 않는다. 로컬 수집과 푸시가 먼저 실행되고, 클라우드 전송은 최대 5초 동안 한 번 시도한다. 실패하면 다음 수집 때 다시 갱신한다.
+- `deploy/vercel/viewer`와 `deploy/vercel/receiver`는 별도 프로젝트의 어댑터다. 빌드 사본마다 루트의 `internal/`, `go.mod`, `go.sum`과 해당 어댑터의 `api/`, `vercel.json`을 둔다. Go 래퍼가 모듈 이름 `handler`를 요구하면 빌드 사본에서 모듈 이름과 내부 import 접두사를 함께 변경한다.
+- 조회 프로젝트는 **운영을 포함한 모든 배포 주소에 접근 보호**가 필요하다. 보호 여부를 검증하기 전에는 실제 데이터에 연결하지 않는다. 토큰노리 자체 로그인은 없다.
+- 각 프로젝트는 별도 권한의 `TOKENNORI_DATABASE_URL`을 받는다. 조회는 테이블 읽기만, 수신은 저장 함수 실행만 허용한다. 수신에만 `TOKENNORI_CLOUD_WRITE_TOKEN`을 설정한다. 테이블과 권한은 `internal/cloud/postgres.go`와 `internal/cloud/write_role.sql`을 참고해 관리 계정에서 먼저 적용한다.
+- GitHub CI는 코드 검사만 수행한다. 실제 연결 전에는 합성 데이터로 익명 차단, 재전송·역순 처리와 읽기·쓰기 권한 분리를 확인한다.
+
+## 이전 1단계 집계 계약 (회귀 테스트로 유지)
+
+아래는 지금 배포에 사용하는 계약이 아니라, `internal/cloudsnapshot`에 남긴 초기 검증 기록이다.
 
 운영 수집·SQLite·푸시는 바꾸지 않는다. 이 단계는 가짜 데이터로 Go HTTP 핸들러와 조회용 저장을 검증한다. 클라우드에 배포하거나 운영 자료를 업로드하는 코드 경로는 아직 없다.
 

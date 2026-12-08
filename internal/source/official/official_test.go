@@ -13,6 +13,7 @@ import (
 
 	"github.com/EHWIYA/tokennori/internal/config"
 	"github.com/EHWIYA/tokennori/internal/store"
+	"github.com/EHWIYA/tokennori/internal/web"
 )
 
 type roundTrip func(*http.Request) (*http.Response, error)
@@ -73,7 +74,7 @@ func TestOfficial(t *testing.T) {
 	for _, tc := range []struct {
 		code       int
 		body, want string
-	}{{401, "fake-secret", "로그인 만료 또는 권한 없음"}, {429, "fake-secret", "조회 제한"}, {500, "fake-secret", "HTTP 500"}, {200, "잘못된 JSON", "응답 해석 실패"}} {
+	}{{401, "fake-secret", "CLI"}, {403, "fake-secret", "권한"}, {200, "{}", "한도 없음"}, {429, "fake-secret", "조회 제한"}, {500, "fake-secret", "HTTP 500"}, {200, "잘못된 JSON", "응답 해석 실패"}} {
 		code = tc.code
 		body = tc.body
 		r, err = c.Collect(s, "codex", a, true)
@@ -120,5 +121,56 @@ func TestOfficial(t *testing.T) {
 	r, err = c.Collect(s, "codex", a, true)
 	if err != nil || r.Message != "확인 불가: 로그인 파일 없음" || calls != before {
 		t.Fatal(r, err)
+	}
+}
+
+func TestFailureEpisode(t *testing.T) {
+	dir := t.TempDir()
+	s, err := store.Open(filepath.Join(dir, "fake.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if err = os.WriteFile(filepath.Join(dir, "auth.json"), []byte(`{"tokens":{"access_token":"fake"}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	a := config.Account{ID: "a", Home: dir, Name: "계정 A"}
+	now := time.Unix(1800000000, 0)
+	code := 0
+	c := Client{Now: func() time.Time { return now }, HTTP: &http.Client{Transport: roundTrip(func(*http.Request) (*http.Response, error) {
+		if code == 0 {
+			return nil, fmt.Errorf("시험 연결 실패")
+		}
+		w := httptest.NewRecorder()
+		w.WriteHeader(code)
+		fmt.Fprint(w, `{"rate_limit":{"primary_window":{"used_percent":20,"limit_window_seconds":300,"reset_at":1800003000}}}`)
+		return w.Result(), nil
+	})}}
+	cfg := config.Config{Codex: []config.Account{a}}
+	for _, tc := range []struct {
+		code  int
+		want  string
+		since int64
+	}{{-1, "첫 공식 조회 대기", 0}, {0, "네트워크", 1800000000}, {429, "조회 제한", 1800000000}, {200, "", 0}, {401, "CLI", 1800000900}} {
+		code = tc.code
+		if code >= 0 {
+			if _, err = c.Collect(s, "codex", a, true); err != nil {
+				t.Fatal(err)
+			}
+		}
+		d, err := web.Build(s.DB, cfg, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if tc.want == "" {
+			if len(d.Failures) != 0 {
+				t.Fatal("회복 누락")
+			}
+		} else if len(d.Failures) != 1 || d.Failures[0].Since != tc.since || !strings.Contains(d.Failures[0].Message, tc.want) || (code == 0 || code == 429) && strings.Contains(d.Failures[0].Message, "CLI") {
+			t.Fatal(code, d.Failures)
+		}
+		if code >= 0 {
+			now = now.Add(5 * time.Minute)
+		}
 	}
 }

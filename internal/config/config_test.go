@@ -41,3 +41,56 @@ func TestMoreDiscovery(t *testing.T) {
 		t.Fatalf("%+v %v", c, e)
 	}
 }
+
+func TestLabelTool(t *testing.T) {
+	c := Config{Codex: []Account{{ID: "c", Name: "계정 A"}}}
+	for _, tc := range []struct{ source, id, name, tool string }{
+		{"codex", "c", "계정 A", "Codex"},
+		{"claude", "x", "x", "Claude Code"},
+		{"hermes", "h:openai", "h · openai", "h"},
+	} {
+		if name, tool := c.Label(tc.source, tc.id); name != tc.name || tool != tc.tool {
+			t.Errorf("%s/%s: %q %q", tc.source, tc.id, name, tool)
+		}
+	}
+}
+
+func TestProject(t *testing.T) {
+	h := "/home/demo"
+	c := Config{Home: h, Projects: map[string][]string{"묶음": {"~/side", "~/apps/beta"}, "알파 하위": {"~/apps/alpha/sub"}}}
+	for _, tc := range []struct{ cwd, want string }{
+		{"", "알 수 없음"},
+		{"/home/demo", "일반"},
+		{"/home/demo/.hermes/cache/x", "일반"},
+		{"/home/demo/apps/alpha", "alpha"},
+		{"/home/demo/apps/alpha/web/src", "alpha"},
+		{"/home/demo/apps/alpha/sub/x", "알파 하위"}, // 더 긴 설정 경로가 먼저
+		{"/home/demo/apps", "apps"},
+		{"/home/demo/apps/beta", "묶음"},
+		{"/home/demo/side/tool", "묶음"},
+		{"/home/demo/sidecar", "sidecar"}, // 이름만 겹치는 폴더는 묶지 않음
+		{"/home/demo/backup/job", "backup"},
+		{"/tmp/x", "기타"},
+	} {
+		if got := c.Project(tc.cwd); got != tc.want {
+			t.Errorf("%q → %q, 기대 %q", tc.cwd, got, tc.want)
+		}
+	}
+	p := filepath.Join(t.TempDir(), "config.json")
+	os.WriteFile(p, []byte(`{"projects":{"묶음":["~/side"]},"skip_auto_discovery":true}`), 0600)
+	loaded, e := Load(p, h)
+	if e != nil || loaded.Home != h || loaded.Project("/home/demo/side") != "묶음" {
+		t.Fatalf("%+v %v", loaded, e)
+	}
+}
+
+func TestNegativePrice(t *testing.T) {
+	home := t.TempDir()
+	path := filepath.Join(home, "config.json")
+	if err := os.WriteFile(path, []byte(`{"prices":{"sample":{"input":-1}}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(path, home); err == nil {
+		t.Fatal("음수 단가 허용")
+	}
+}

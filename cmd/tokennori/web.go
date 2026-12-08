@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/EHWIYA/tokennori/internal/config"
+	"github.com/EHWIYA/tokennori/internal/push"
 	"github.com/EHWIYA/tokennori/internal/web"
 )
 
@@ -66,6 +67,12 @@ func runWeb(args []string, errout io.Writer) int {
 		return 1
 	}
 	defer db.Close()
+	// 알림을 켰으면 공개 키를 화면에 넣는다(키는 수집이 만든다, 여기서는 읽기만).
+	if c.Push {
+		if k, _ := push.LoadKey(pushKeyPath(*path)); k != nil {
+			c.PushKey = push.PublicKey(k)
+		}
+	}
 	if err = web.Write(db, c, config.ExpandHome(target, *home), time.Now()); err != nil {
 		fmt.Fprintln(errout, "웹 파일 쓰기:", err)
 		return 1

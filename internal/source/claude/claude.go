@@ -30,6 +30,7 @@ type record struct {
 	Type      string `json:"type"`
 	Timestamp string `json:"timestamp"`
 	Request   string `json:"requestId"`
+	Cwd       string `json:"cwd"`
 	Message   struct {
 		ID    string `json:"id"`
 		Model string `json:"model"`
@@ -146,7 +147,7 @@ func readFile(s *store.Store, a config.Account, path string) (Result, error) {
 			continue
 		}
 		u := rec.Message.Usage
-		added, err := store.PutUsage(tx, store.Usage{Source: "claude", Account: a.ID, Key: key, Model: rec.Message.Model, TS: t.Unix(), Input: u.Input, CachedInput: u.Cached, CacheWrite: u.Write, Output: u.Output, Reasoning: u.Details.Thinking})
+		added, err := store.PutUsage(tx, store.Usage{Source: "claude", Account: a.ID, Key: key, Model: rec.Message.Model, Cwd: rec.Cwd, TS: t.Unix(), Input: u.Input, CachedInput: u.Cached, CacheWrite: u.Write, Output: u.Output, Reasoning: u.Details.Thinking})
 		if err != nil {
 			return Result{}, err
 		}

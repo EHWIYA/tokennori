@@ -1,15 +1,1040 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Tokennori</title><style>
-:root{color-scheme:light dark;--bg:#f3f5f9;--card:#fff;--ink:#1d2737;--muted:#626e80;--line:#dce2eb;--accent:#426be8}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}main{max-width:1500px;margin:auto;padding:24px}header{display:flex;align-items:baseline;gap:18px;flex-wrap:wrap}h1{margin:0;font-size:2rem}h2{margin:0;font-size:1.3rem}.muted,small{color:var(--muted)}.warning{background:#fff1d0;color:#6d4200;padding:12px;border-radius:10px;margin:14px 0}.hidden{display:none}nav{display:flex;gap:8px;margin:24px 0}button{font:inherit;border:1px solid var(--line);border-radius:9px;padding:9px 14px;background:var(--card);color:var(--ink);cursor:pointer}button[aria-pressed=true]{background:var(--accent);color:white;border-color:var(--accent)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:18px}.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px;min-width:0}.limit{margin:20px 0}.limit-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.big{font-size:1.7rem;font-weight:700}.bar{height:10px;background:var(--line);border-radius:10px;overflow:hidden;margin:8px 0}.fill{height:100%;background:var(--accent)}.orange{background:#d77a00}.red{background:#d43636}.summary{display:flex;gap:16px;justify-content:space-between;margin:22px 0}.summary strong{display:block;font-size:1.15rem}table{width:100%;border-collapse:collapse;font-size:.88rem}th,td{text-align:right;padding:8px 5px;border-bottom:1px solid var(--line);white-space:nowrap}td:nth-child(2){white-space:normal;overflow-wrap:anywhere}th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}footer{margin:26px 0;color:var(--muted);font-size:.85rem}#error{color:#be3e3e}@media(max-width:550px){main{padding:16px}.card{padding:17px}th:last-child,td:last-child{display:none}table{font-size:.8rem}}@media(prefers-color-scheme:dark){:root{--bg:#121722;--card:#1d2533;--ink:#eef2f8;--muted:#a7b2c2;--line:#394455;--accent:#7696ff}.warning{background:#554017;color:#ffe1a1}}
-</style></head><body><main><header><h1>Tokennori</h1><span id="updated" class="muted"></span></header><div id="warning" class="warning hidden">수집이 멈췄을 수 있어요</div><nav aria-label="기간 선택" id="periods"></nav><div id="error" role="status"></div><section id="accounts" class="grid" aria-label="구독 계정"></section><footer>한도 %는 회사가 준 값만 표시합니다. 새 입력은 캐시를 뺀 입력입니다. 건수: CLI·Claude Code는 응답 수, Hermes는 세션·모델 묶음 수. 한도 %는 5분마다 각 회사의 공식 사용량에서 받아요(웹 설정 화면과 같은 값).</footer></main><script>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Tokennori</title>
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0f1218" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Tokennori"><style>
+:root{color-scheme:light dark;
+  --bg:#f4f5f7;--surface:#fff;--ink:#14171f;--soft:#3d4452;--muted:#646b78;--line:#e4e7ec;--grid:#eef0f3;
+  --ok:#15803d;--fast:#c2410c;--danger:#dc2626;--ok-bg:#e8f5ec;--fast-bg:#fdf0e7;--danger-bg:#fdecec;
+  --a0:#2563eb;--a1:#0f9488;--a2:#d97706;--a3:#9333ea;--a4:#64748b;
+  --t0:#1e293b;--t1:#64748b;--t2:#b6c0cd;--t3:#dde2e8;
+  --font:"Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif}
+@media(prefers-color-scheme:dark){:root{
+  --bg:#0f1218;--surface:#171b23;--ink:#eef1f6;--soft:#c3c9d4;--muted:#8d96a5;--line:#2a303b;--grid:#20252e;
+  --ok:#4ade80;--fast:#fb923c;--danger:#f87171;--ok-bg:#173225;--fast-bg:#3a2416;--danger-bg:#3d1c1c;
+  --a0:#60a5fa;--a1:#2dd4bf;--a2:#fbbf24;--a3:#c084fc;--a4:#94a3b8;
+  --t0:#e2e8f0;--t1:#94a3b8;--t2:#5b6678;--t3:#3a4352}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 var(--font);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+main{max-width:1180px;margin:auto;padding:20px 24px 40px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{margin:0;font-size:1.35rem;letter-spacing:-.01em}
+.top .right{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#updated{color:var(--muted);font-size:.85rem}
+.seg{display:inline-flex;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:3px}
+.seg button{font:inherit;font-size:.9rem;border:0;background:none;color:var(--soft);padding:7px 14px;min-height:36px;border-radius:7px;cursor:pointer}
+.pushw{position:relative}
+.pushb,.pushm button{font:inherit;font-size:.9rem;border:1px solid var(--line);background:var(--surface);color:var(--soft);padding:7px 12px;min-height:36px;border-radius:10px;cursor:pointer}
+.pushb.on{color:var(--ok);border-color:currentColor}.pushb.blocked{color:var(--muted)}
+.pushm{position:absolute;right:0;top:calc(100% + 6px);z-index:5;width:min(270px,80vw);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px;box-shadow:0 6px 20px rgba(0,0,0,.12)}
+.pushm p{margin:0 0 10px;font-size:.875rem;color:var(--soft);line-height:1.45}.pushm div{display:flex;gap:8px}.pushm div:empty{display:none}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--surface);font-weight:600}
+.hidden{display:none!important}
+.alert{margin:14px 0 0;padding:10px 14px;border-radius:10px;background:var(--fast-bg);color:var(--ink);font-size:.9rem}
+#error{color:var(--danger);font-size:.85rem}
+section{margin-top:30px;scroll-margin-top:56px}
+.jump{position:sticky;top:0;z-index:4;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:12px -24px 0;padding:8px 24px;background:var(--bg);border-bottom:1px solid transparent}
+.jump::-webkit-scrollbar{display:none}
+.jump.stuck{border-bottom-color:var(--line)}
+.jump a{flex:none;font-size:.875rem;color:var(--soft);text-decoration:none;padding:6px 12px;min-height:34px;display:flex;align-items:center;border:1px solid var(--line);border-radius:999px;background:var(--surface)}
+.jump a:hover{color:var(--ink);border-color:var(--muted)}
+.sh{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 0 8px}
+.sh{margin:0 0 10px}
+.sh h2{margin:0;font-size:1.15rem;font-weight:800;letter-spacing:-.01em;color:var(--ink)}
+.sh .key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.8125rem;color:var(--muted)}
+.key i{display:inline-block;vertical-align:middle;margin-right:5px}
+.key .k-tick{width:2px;height:12px;background:var(--ink)}
+.key .k-proj{width:16px;height:8px;border:1.5px dashed var(--muted);border-left:0;border-radius:0 4px 4px 0}
+.key .k-cur{width:16px;height:2.5px;background:var(--ink);border-radius:2px}
+.key .k-prev{width:16px;height:2px;background:var(--muted);opacity:.6;border-radius:2px}
+.key .k-diag{width:16px;height:0;border-top:1.5px dashed var(--muted)}
+
+/* 한도 추이 */
+.trends{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.tcard{padding:12px 14px 10px;min-width:0}
+.tcard h3{margin:0;display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:.875rem;font-weight:600}
+.tcard h3 .nm{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tcard h3 .nm small{font-size:.8125rem;font-weight:400;color:var(--muted);margin-left:4px}
+.tcard h3 b{font-size:1.05rem}
+.tcard .cmp{font-size:.8125rem;color:var(--soft);margin-top:2px;min-height:1.3em}
+.tchart{position:relative;height:96px;margin-top:8px}
+.tchart svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.tchart .now{position:absolute;width:9px;height:9px;border-radius:50%;transform:translate(-50%,50%);box-shadow:0 0 0 2px var(--surface)}
+.tchart .wait{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:.8125rem;color:var(--muted)}
+.tchart .wait span{background:var(--surface);padding:2px 8px;border-radius:6px}
+.taxis{display:flex;justify-content:space-between;gap:8px;font-size:.8125rem;color:var(--muted);margin-top:4px;white-space:nowrap}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px}
+
+/* 한도: 같은 눈금 가로 막대 */
+.limits{padding:6px 18px}
+.lrow{display:grid;grid-template-columns:minmax(130px,190px) 1fr 104px minmax(150px,200px);align-items:center;gap:6px 18px;padding:12px 0;border-top:1px solid var(--grid)}
+.lrow:first-child{border-top:0}
+.lrow.cont{border-top:0;padding-top:2px}
+.sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.who{min-width:0}
+.who b{display:block;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who span{font-size:.8125rem;color:var(--muted)}
+.meter{position:relative;height:28px}
+.meter .rail{position:absolute;left:0;right:0;top:9px;height:10px;border-radius:5px;background:var(--grid);overflow:hidden}
+.meter .gl{position:absolute;top:5px;bottom:5px;width:1px;background:var(--line)}
+.meter .fill{position:absolute;left:0;top:0;bottom:0;border-radius:5px}
+.meter .proj{position:absolute;top:8px;height:12px;border:1.5px dashed;border-left:0;border-radius:0 6px 6px 0;opacity:.7}
+.meter .over{position:absolute;right:-3px;top:6px;font-size:.8125rem;line-height:16px;font-weight:700}
+.meter .tick{position:absolute;top:3px;width:2px;height:22px;margin-left:-1px;background:var(--ink);border-radius:1px}
+.meter.first{height:46px}
+.meter .tlabel{position:absolute;top:27px;transform:translateX(-50%);font-size:.8125rem;line-height:1;color:var(--soft);white-space:nowrap}
+.pct{text-align:right}
+.pct b{display:block;font-size:1.45rem;line-height:1.1;letter-spacing:-.02em}
+.pct span{font-size:.8125rem;font-weight:700}
+.when{font-size:.85rem;color:var(--soft);line-height:1.3}
+.when>span{white-space:nowrap}
+.when small{display:block;color:var(--muted);font-size:.8125rem}
+.when .old{color:var(--fast)}
+.st-ok{color:var(--ok)}.st-fast{color:var(--fast)}.st-danger{color:var(--danger)}.st-reset{color:var(--muted)}
+.bg-ok{background:var(--ok)}.bg-fast{background:var(--fast)}.bg-danger{background:var(--danger)}
+.bd-ok{border-color:var(--ok)}.bd-fast{border-color:var(--fast)}.bd-danger{border-color:var(--danger)}
+.lnote{font-size:.8125rem;color:var(--fast);padding:0 0 10px}
+.st-exp{color:var(--a0)}.bg-exp{background:var(--a0)}
+.when .plan{color:var(--soft)}
+.when small>span{white-space:nowrap}
+/* 지금 쓸 계정 */
+.advice{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.adv{padding:12px 16px;display:flex;flex-direction:column;gap:2px;border-left:4px solid var(--ok)}
+.adv.wait{border-left-color:var(--fast)}
+.adv .tl{font-size:.8125rem;color:var(--muted);font-weight:600}
+.adv b{font-size:1.1rem}
+.adv span{font-size:.85rem;color:var(--soft)}
+
+/* 분석 */
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.stat{padding:14px 16px;min-width:0}
+.stat .lb{font-size:.8125rem;color:var(--muted)}
+.stat .v{font-size:1.5rem;font-weight:700;letter-spacing:-.02em;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat .v small{font-size:.9rem;font-weight:600;color:var(--soft);margin-left:4px}
+.stat .sub{font-size:.8125rem;color:var(--soft);margin-top:4px;min-height:1.2em}
+.up{color:var(--fast);font-weight:700}.down{color:var(--ok);font-weight:700}
+.mix{display:flex;height:8px;border-radius:4px;overflow:hidden;margin-top:10px;background:var(--grid)}
+.mix>div{height:100%}
+.mixkey{display:flex;flex-wrap:wrap;gap:2px 10px;margin-top:6px;font-size:.8125rem;color:var(--muted)}
+.tline{display:block;width:100%;height:40px;margin-top:10px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;vertical-align:0}
+
+/* 비교 */
+.compare{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:12px}
+.box{padding:14px 16px;min-width:0}
+.box h3{margin:0 0 10px;font-size:.85rem;color:var(--muted);font-weight:600;display:flex;justify-content:space-between;gap:8px}
+.brow{display:grid;grid-template-columns:minmax(70px,110px) 1fr auto;align-items:center;gap:10px;padding:7px 0}
+.brow .nm{font-size:.88rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brow .tr{height:18px;border-radius:4px;background:var(--grid);overflow:hidden;display:flex}
+.brow .tr>div{height:100%}
+.brow .val{font-size:.88rem;text-align:right;white-space:nowrap}
+.brow .val small{display:block;font-size:.8125rem;color:var(--muted)}
+.brow .val .up{color:var(--fast)}.brow .val .down{color:var(--ok)}
+/* 프로젝트: 이름 칸을 넓게, 값 칸에 비율·증감 */
+.prow{grid-template-columns:minmax(90px,180px) 1fr minmax(104px,auto)}
+.prow .nm.dim{color:var(--muted);font-weight:500}
+.prow .val small{display:block}
+.cols{display:flex;align-items:flex-end;gap:3px;height:150px;border-bottom:1px solid var(--line);position:relative}
+.cols>div{flex:1;min-width:0;height:100%;display:flex;flex-direction:column-reverse;cursor:default}
+.cols>div>b{display:block}
+.cols>div>b:last-child{border-radius:3px 3px 0 0}
+.cols>div:hover{background:var(--grid)}
+.cols .hl{position:absolute;left:0;right:0;height:0;flex:none;border-top:1px dashed var(--muted);pointer-events:none;background:none;z-index:1}
+.cols .hl span{position:absolute;right:0;bottom:3px;font-size:.8125rem;line-height:1.2;color:var(--soft);background:var(--surface);padding:0 4px;border-radius:3px;white-space:nowrap}
+.cols>div{position:relative}
+.cols .peak{position:absolute;left:50%;transform:translateX(-50%);margin-bottom:3px;font-size:.8125rem;font-weight:700;line-height:1;color:var(--ink);white-space:nowrap}
+#trend{padding-top:18px}
+.axis{display:flex;gap:3px;font-size:.8125rem;color:var(--muted);margin-top:4px}
+.axis>span{flex:1;min-width:0;text-align:center;white-space:nowrap}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.8125rem;color:var(--muted);margin-top:8px}
+.heat{display:grid;grid-template-columns:repeat(24,1fr);gap:2px;margin-top:6px}
+.heat>div{height:26px;border-radius:3px;background:var(--a0)}
+.heat>div.pk{box-shadow:inset 0 0 0 2px var(--ink)}
+.heat-box{grid-column:1/-1}
+.heat-box>summary{list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:28px;cursor:pointer;font-size:.85rem;color:var(--muted);font-weight:600}
+.heat-box>summary::-webkit-details-marker{display:none}
+.heat-box .chev{display:inline-block;transition:transform .15s}
+.heat-box[open] .chev{transform:rotate(90deg)}
+.heat-box[open]>summary{margin-bottom:4px}
+
+/* 계정 상세 */
+.details{padding:0 16px}
+.acc{border-top:1px solid var(--grid)}
+.acc:first-child{border-top:0}
+.acc>summary{list-style:none;display:grid;grid-template-columns:auto minmax(140px,220px) minmax(120px,1fr) 120px 72px;align-items:center;gap:12px;padding:12px 0;cursor:pointer;min-height:48px}
+.acc>summary::-webkit-details-marker{display:none}
+.acc>summary .nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acc>summary .num{text-align:right;font-size:.88rem;color:var(--soft);white-space:nowrap}
+.acc>summary .chev{color:var(--muted);transition:transform .15s}
+.acc[open]>summary .chev{transform:rotate(90deg)}
+.spark{width:120px;height:26px}
+.acc>summary .spark{width:100%}
+.accbody{padding:0 0 14px}
+table{width:100%;border-collapse:collapse;font-size:.85rem;margin-top:10px}
+th,td{text-align:right;padding:7px 6px;border-bottom:1px solid var(--grid);white-space:nowrap}
+th{font-size:.8125rem;color:var(--muted);font-weight:600}
+td:nth-child(2){white-space:normal;overflow-wrap:anywhere}
+th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+footer{margin-top:22px;color:var(--muted);font-size:.82rem}
+footer summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+footer p{margin:4px 0 8px;max-width:72ch}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--a0);outline-offset:2px}
+
+@media(max-width:900px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.compare{grid-template-columns:1fr}}
+@media(max-width:640px){
+  main{padding:14px 14px 32px}
+  /* 알림 메뉴: 휴대폰에선 버튼이 왼쪽에 있어 버튼 기준으로 펼치면 화면 밖으로 나간다. 버튼 줄 폭에 맞춘다. */
+  .top .right{position:relative}
+  .pushw{position:static}
+  .pushm{left:0;right:auto;width:100%;max-width:360px}
+  .jump{margin:10px -14px 0;padding:8px 14px;gap:5px;-webkit-mask-image:linear-gradient(to right,#000 88%,transparent);mask-image:linear-gradient(to right,#000 88%,transparent)}
+  .jump a{padding:6px 10px}
+  .sh{flex-wrap:wrap}
+  #limits-sec .key,#trends-sec .key{width:100%}
+  .prow{grid-template-columns:1fr auto;grid-template-areas:"nm val" "tr tr";gap:4px 10px;padding:8px 0}
+  .prow .nm{grid-area:nm}.prow .tr{grid-area:tr}.prow .val{grid-area:val;display:flex;align-items:baseline;gap:8px}
+  .trends{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .tcard{padding:10px 10px 8px}
+  .tcard h3{flex-direction:column;gap:0}
+  .tcard h3 .nm,.mixkey>span{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+  .tchart{height:72px}
+  .limits{padding:4px 14px}
+  .lrow{grid-template-columns:1fr auto;grid-template-areas:"who pct" "meter meter" "when when";gap:2px 10px;padding:12px 0}
+  .who{grid-area:who}.pct{grid-area:pct}.meter{grid-area:meter}.when{grid-area:when}
+  .pct{display:flex;align-items:baseline;gap:6px}
+  .when{display:flex;flex-wrap:wrap;gap:0 6px;font-size:.8125rem}.when small{display:inline}.when small.plan,.when small.st-exp{flex-basis:100%}
+  .stat .v{font-size:1.25rem}
+  .acc>summary{grid-template-columns:auto 1fr auto auto}
+  .acc>summary .spark{display:none}
+  th:last-child,td:last-child{display:none}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+[data-cloud]:not(.cloud-ready) main>:not(.top):not(#error),[data-cloud]:not(.cloud-ready) .right{display:none}
+</style></head><body><main>
+<div class="top"><h1>Tokennori</h1><div class="right"><span id="updated"></span><div class="pushw hidden" id="pushw"><button type="button" class="pushb" id="push-btn" aria-expanded="false">알림 켜기</button><div class="pushm hidden" id="push-menu"><p id="push-msg"></p><div><button type="button" id="push-test">시험 알림</button><button type="button" id="push-off">알림 끄기</button></div></div></div><div class="seg" id="periods" role="group" aria-label="기간"></div></div></div>
+<nav class="jump" id="jump" aria-label="바로가기"><a href="#advice-sec" id="jump-advice">추천</a><a href="#limits-sec">한도</a><a href="#trends-sec">추이</a><a href="#stats-sec">분석</a><a href="#compare-sec">비교</a><a href="#projects-sec">프로젝트</a><a href="#detail-sec">상세</a></nav>
+<div id="warning" class="alert hidden">수집이 30분 넘게 멈췄어요. 숫자가 오래됐을 수 있어요.</div>
+<div id="error" role="status"></div>
+
+<div id="lookup-failures" aria-live="polite"></div>
+<section id="advice-sec" class="hidden" aria-labelledby="h-advice">
+  <div class="sh"><h2 id="h-advice">지금 쓸 계정</h2><span class="key">먼저 초기화되는 한도부터</span></div>
+  <div class="advice" id="advice"></div>
+</section>
+
+<section id="limits-sec" aria-labelledby="h-limits">
+  <div class="sh"><h2 id="h-limits">한도 — 급한 순</h2><div class="key"><span><i class="k-tick"></i>보통 속도면 지금쯤</span><span><i class="k-proj"></i>이 속도면 초기화 때</span></div></div>
+  <div class="panel limits" id="limits"></div>
+</section>
+
+<section id="trends-sec" aria-labelledby="h-trends">
+  <div class="sh"><h2 id="h-trends">한도 추이</h2><div class="key"><span><i class="k-cur"></i>이번 기간</span><span><i class="k-prev"></i>지난 기간</span><span><i class="k-diag"></i>보통 속도</span></div></div>
+  <div class="trends" id="trends"></div>
+</section>
+
+<section id="stats-sec" aria-labelledby="h-stats">
+  <div class="sh"><h2 id="h-stats">분석</h2><span class="key" id="cmp-note"></span></div>
+  <div class="stats" id="stats"></div>
+</section>
+
+<section id="compare-sec" aria-labelledby="h-compare">
+  <div class="sh"><h2 id="h-compare">계정 비교</h2></div>
+  <div class="compare">
+    <div class="panel box"><h3><span>계정별 출력</span><span id="bars-note"></span></h3><div id="bars"></div></div>
+    <div class="panel box"><h3><span id="trend-title">추이</span><span id="trend-max"></span></h3><div id="trend"></div><div class="legend" id="trend-legend"></div></div>
+    <details class="panel box heat-box" id="heat-box"><summary><span><span class="chev">›</span> 시간대별 사용</span><span id="heat-peak"></span></summary><div class="heat" id="heat"></div><div class="axis" id="heat-axis"></div></details>
+  </div>
+</section>
+
+<section id="projects-sec" aria-labelledby="h-projects">
+  <div class="sh"><h2 id="h-projects">프로젝트별 사용</h2><span class="key" id="projects-note"></span></div>
+  <div class="panel box"><div id="projects"></div><div class="legend" id="projects-legend"></div></div>
+</section>
+
+<section id="detail-sec" aria-labelledby="h-detail">
+  <div class="sh"><h2 id="h-detail">계정 상세</h2></div>
+  <p id="value-total" class="when"></p>
+  <div class="panel details" id="accounts"></div>
+</section>
+
+<footer><details><summary>숫자 읽는 법</summary>
+<p>한도 %는 5분마다 각 회사의 공식 사용량에서 받은 값이에요(웹 설정 화면과 같은 값). 받은 지 30분이 넘으면 몇 분 전 값인지 함께 보여 줘요.</p>
+<p>막대의 검은 눈금은 보통 속도로 썼을 때 지금쯤 와 있을 위치예요. 점선은 지금 속도로 계속 쓰면 초기화 때 갈 곳이에요. 기간이 10% 미만 지났으면 점선을 그리지 않아요.</p>
+<p>한도 추이는 5분마다 받은 한도 %를 기간 처음부터 그린 선이에요. 옅은 선은 바로 앞 기간, 대각 점선은 보통 속도예요. 기록은 이 기능을 켠 때부터 쌓이고 35일 뒤 지워요.</p>
+<p>지금 쓸 계정: 도구마다 90% 넘은 한도가 없고 주간이 5% 넘게 남은 계정 중, 주간 한도가 가장 먼저 초기화되는 계정이에요. 먼저 끝나는 한도부터 쓰면 버리는 양이 줄어요. 곧 사라짐 = 24시간 안에 초기화되는데 이 속도면 30% 넘게 남는 주간 한도. 하루 권장량은 남은 %를 남은 날로 나눈 값이에요.</p>
+<p>위험 = 90% 이상이거나 이 속도면 100% 넘음, 빠름 = 70% 이상이거나 85% 넘음. 사용량은 출력 토큰 기준이고, 지난 기간은 바로 앞 같은 길이(오늘이면 어제 같은 시각까지)예요.</p>
+<p id="project-help">프로젝트는 기록에 남은 작업 폴더로 정해요. ~/apps 아래 폴더는 그 이름, 홈이나 숨김 폴더에서 한 일은 '일반', 폴더가 남지 않은 기록은 '알 수 없음'이에요. 막대 색은 어느 계정으로 썼는지예요.</p>
+<p>건수: Codex·Claude Code는 응답 수, Hermes는 세션·모델 묶음 수. 새 입력은 캐시를 뺀 입력이에요.</p>
+</details></footer>
+</main><script src="badge.js"></script><script>
 'use strict';
-let data, selected='7d'; try { selected=localStorage.getItem('period')||'7d' } catch (_) {}
-const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e};
-const num=n=>n>=100000000?(n/100000000).toFixed(2)+'억':n>=10000?(n/10000).toFixed(1)+'만':new Intl.NumberFormat('ko-KR').format(n);
-function fmt(t,full=true){const parts=new Intl.DateTimeFormat('ko-KR',{timeZone:data.timezone,month:full?'2-digit':undefined,day:full?'2-digit':undefined,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(t*1000));const get=k=>parts.find(p=>p.type===k)?.value||'';return (full?get('month')+'-'+get('day')+' ':'')+get('hour')+':'+get('minute')}
-function relative(seconds,future=false){let m=Math.max(0,Math.floor(seconds/60));if(m>=1440)return Math.floor(m/1440)+'일'+(future?' '+Math.floor(m%1440/60)+'시간 뒤':' 전');if(m>=60)return Math.floor(m/60)+'시간'+(future?' '+m%60+'분 뒤':' 전');return m+'분 '+(future?'뒤':'전')}
-function render(){if(!data.periods.some(p=>p.id===selected))selected='7d';const now=Date.now()/1000;document.getElementById('updated').textContent=fmt(data.generated_at,false)+' 기준 · '+(data.last_collect==null?'수집 기록 없음':relative(now-data.last_collect)+' 수집');document.getElementById('warning').classList.toggle('hidden',data.last_collect==null||now-data.last_collect<=1800);
-const nav=document.getElementById('periods');nav.replaceChildren();for(const p of data.periods){const b=el('button',p.name);b.type='button';b.setAttribute('aria-pressed',String(p.id===selected));b.onclick=()=>{selected=p.id;try{localStorage.setItem('period',selected)}catch(_){}render()};nav.append(b)}
-const root=document.getElementById('accounts');root.replaceChildren();for(const a of data.accounts){const card=el('article',undefined,'card');card.append(el('h2',a.name));const plans=[...new Set(a.limits.map(l=>l.plan).filter(Boolean))];if(plans.length)card.append(el('small',plans.join(' · ')));if(!a.limits.length)card.append(el('p',a.limits_note||'한도 정보 없음','muted'));for(const l of a.limits){const box=el('div',undefined,'limit'),head=el('div',undefined,'limit-head');head.append(el('strong',l.kind+((l.limit_id==='codex'||l.limit_id==='claude')?'':' ('+l.limit_id+')')));const expired=l.resets_at<=now;head.append(el('span',expired?'초기화됨 — 새 값 대기':Math.round(l.used_percent)+'%',expired?'muted':'big'));box.append(head);const bar=el('div',undefined,'bar'),fill=el('div',undefined,'fill');const value=expired?0:Math.max(0,Math.min(100,l.used_percent));bar.setAttribute('role','progressbar');bar.setAttribute('aria-label',l.kind+' 사용량');bar.setAttribute('aria-valuemin','0');bar.setAttribute('aria-valuemax','100');bar.setAttribute('aria-valuenow',String(value));fill.style.width=value+'%';if(value>=90)fill.classList.add('red');else if(value>=70)fill.classList.add('orange');bar.append(fill);box.append(bar,el('div','초기화: '+fmt(l.resets_at)+' ('+(expired?'초기화됨':relative(l.resets_at-now,true))+')','muted'),el('div','기준: '+fmt(l.observed_at)+' ('+relative(now-l.observed_at)+')'+(now-l.observed_at>86400?' ⚠ 오래된 값':''),'muted'));card.append(box)}if(a.limits_status)card.append(el('small','공식 값 확인 불가: '+a.limits_status+' — 마지막으로 받은 값을 보여 줘요','warning'));const u=a.usage[selected],summary=el('div',undefined,'summary');for(const [label,key] of [['출력','output'],['새 입력','input'],['캐시 읽기','cached_input']]){const x=el('div');x.append(el('small',label),el('strong',num(u.total[key])));summary.append(x)}card.append(summary);if(!u.rows.length)card.append(el('p','이 기간에 기록이 없어요.','muted'));else{const table=el('table'),head=el('tr');for(const h of ['도구','모델','건수','출력','새 입력','캐시 읽기'])head.append(el('th',h));const thead=el('thead');thead.append(head);table.append(thead);const body=el('tbody');for(const r of u.rows){const tr=el('tr');for(const v of [r.tool,r.model,num(r.count),num(r.output),num(r.input),num(r.cached_input)])tr.append(el('td',v));body.append(tr)}table.append(body);card.append(table)}root.append(card)}}
-async function refresh(){try{const response=await fetch('data.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('HTTP '+response.status);const next=await response.json();data=next;render();document.getElementById('error').textContent=''}catch(e){document.getElementById('error').textContent='새 데이터를 불러오지 못했어요.';if(data)render()}}refresh();setInterval(refresh,60000);
+const cloudMode = document.documentElement.hasAttribute('data-cloud');
+if (cloudMode) document.getElementById('project-help').textContent = '계정·프로젝트·모델은 원래 이름 대신 가명으로 표시해요. 막대 색은 어느 계정으로 썼는지예요.';
+let data, selected = '7d';
+try { selected = localStorage.getItem('period') || '7d' } catch (_) {}
+
+const PACE = { ok: '여유', fast: '빠름', danger: '위험' };
+const RANK = { danger: 3, fast: 2, ok: 1, reset: 0 };
+const STALE = 1800;
+const PERIOD_SHORT = { today: '오늘', '7d': '7일', '30d': '30일' };
+const PREV_NAME = { today: '어제 같은 시각', '7d': '앞 7일', '30d': '앞 30일' };
+
+const el = (tag, text, cls) => {
+  const e = document.createElement(tag);
+  if (text !== undefined && text !== null) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+};
+const SVG = 'http://www.w3.org/2000/svg';
+const svg = (tag, attrs) => {
+  const e = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  return e;
+};
+const num = n => n >= 100000000 ? (n / 100000000).toFixed(1) + '억' : n >= 10000 ? (n / 10000).toFixed(n >= 1000000 ? 0 : 1) + '만' : new Intl.NumberFormat('ko-KR').format(Math.round(n));
+const sum = xs => xs.reduce((a, b) => a + b, 0);
+const accColor = i => 'var(--a' + Math.min(i, 4) + ')';
+
+function parts(t, opts) {
+  const p = new Intl.DateTimeFormat('ko-KR', { timeZone: data.timezone, hourCycle: 'h23', ...opts }).formatToParts(new Date(t * 1000));
+  return k => p.find(x => x.type === k)?.value || '';
+}
+const hhmm = t => { const g = parts(t, { hour: '2-digit', minute: '2-digit' }); return g('hour') + ':' + g('minute') };
+const hourOf = t => Number(parts(t, { hour: '2-digit' })('hour'));
+const dayLabel = t => { const g = parts(t, { month: 'numeric', day: 'numeric', weekday: 'short' }); return g('month') + '/' + g('day') + ' (' + g('weekday') + ')' };
+const dayNum = t => Number(parts(t, { day: 'numeric' })('day'));
+
+function dur(seconds) {
+  const m = Math.max(0, Math.floor(seconds / 60));
+  const join = (a, ua, b, ub) => a + ua + (b ? ' ' + b + ub : '');
+  if (m >= 1440) return join(Math.floor(m / 1440), '일', Math.floor(m % 1440 / 60), '시간');
+  if (m >= 60) return join(Math.floor(m / 60), '시간', m % 60, '분');
+  return m + '분';
+}
+// whole을 주면 그 1% 미만인 작은 값에는 '새로 사용'을 달지 않는다(눈에 띌 일이 아님).
+function delta(cur, prev, whole) {
+  if (!prev) return cur > 0 ? { text: whole && cur < whole * 0.01 ? '' : '새로 사용', cls: '' } : { text: '—', cls: '' };
+  const d = (cur - prev) / prev * 100;
+  if (Math.abs(d) < 1) return { text: '비슷함', cls: '' };
+  return { text: (d > 0 ? '▲ ' : '▼ ') + Math.round(Math.abs(d)) + '%', cls: d > 0 ? 'up' : 'down' };
+}
+const label = l => l.kind + ((l.limit_id === 'codex' || l.limit_id === 'claude') ? '' : ' · ' + l.limit_id);
+
+// ── 한도 ──
+function limitState(l, now) {
+  if (l.resets_at <= now) return 'reset';
+  return l.pace in PACE ? l.pace : 'ok';
+}
+// 급한 순: 상태, 예상 %, 지금 % 순서로 정렬한다. 한도와 한도 추이가 같은 순서를 쓴다.
+function limitItems(now) {
+  const items = [];
+  data.accounts.forEach((a, i) => a.limits.forEach(l => items.push({ a, i, l, st: limitState(l, now) })));
+  const rank = it => RANK[it.st] + (it.l.expiring && it.st === 'ok' ? 1.5 : 0);
+  const urgent = (x, y) => rank(y) - rank(x) || (y.l.projected_percent ?? y.l.used_percent) - (x.l.projected_percent ?? x.l.used_percent) || y.l.used_percent - x.l.used_percent;
+  // 같은 계정 한도는 이어서 보인다. 계정 순서는 그 계정의 가장 급한 한도, 계정 안에서는 짧은 기간부터.
+  const first = new Map();
+  for (const it of [...items].sort(urgent)) if (!first.has(it.a)) first.set(it.a, first.size);
+  return items.sort((x, y) => first.get(x.a) - first.get(y.a) || x.l.window_minutes - y.l.window_minutes || urgent(x, y));
+}
+function renderLimits(now) {
+  const root = document.getElementById('limits');
+  root.replaceChildren();
+  const items = limitItems(now);
+  document.getElementById('limits-sec').classList.toggle('hidden', !items.length && !data.accounts.some(a => a.limits_status));
+  let labelled = false, prevAcc = null;
+  for (const { a, l, st } of items) {
+    const cont = a === prevAcc;
+    prevAcc = a;
+    const row = el('div', undefined, 'lrow' + (cont ? ' cont' : ''));
+    const who = el('div', undefined, 'who');
+    // 같은 계정의 다음 한도는 이름을 다시 쓰지 않는다(화면 읽기 프로그램용으로는 남긴다).
+    who.append(el('b', a.name, cont ? 'sr' : ''), el('span', label(l)));
+
+    const meter = el('div', undefined, 'meter'), rail = el('div', undefined, 'rail');
+    const used = st === 'reset' ? 0 : Math.max(0, Math.min(100, l.used_percent));
+    for (const g of [25, 50, 75]) { const line = el('div', undefined, 'gl'); line.style.left = g + '%'; meter.append(line) }
+    const fill = el('div', undefined, 'fill bg-' + (st === 'reset' ? 'ok' : st));
+    fill.style.width = used + '%';
+    rail.append(fill);
+    meter.append(rail);
+    const proj = l.projected_percent;
+    if (st !== 'reset' && proj != null && proj > used + 1) {
+      const p = el('div', undefined, 'proj bd-' + st);
+      p.style.left = used + '%';
+      p.style.width = (Math.min(100, proj) - used) + '%';
+      meter.append(p);
+      if (proj > 100) meter.append(el('span', '▶', 'over st-' + st));
+    }
+    if (st !== 'reset' && l.window_minutes > 0) {
+      const t = el('div', undefined, 'tick');
+      t.style.left = Math.max(0, Math.min(100, l.elapsed_percent)) + '%';
+      meter.append(t);
+      if (!labelled) {
+        // 첫 막대에만 눈금 뜻을 글로 단다(가장자리에서 잘리지 않게 안쪽으로).
+        labelled = true;
+        meter.classList.add('first');
+        const tl = el('span', '지금쯤', 'tlabel');
+        tl.style.left = Math.max(4, Math.min(96, l.elapsed_percent)) + '%';
+        meter.append(tl);
+      }
+    }
+    meter.setAttribute('role', 'img');
+    meter.setAttribute('aria-label', st === 'reset' ? '초기화됨' : Math.round(used) + '% 사용, 보통 속도 ' + Math.round(l.elapsed_percent) + '%' + (proj != null ? ', 이 속도면 ' + Math.round(proj) + '%' : ''));
+
+    const pct = el('div', undefined, 'pct');
+    const over = st !== 'reset' && proj != null && proj > 100;
+    const exp = st === 'ok' && l.expiring;
+    pct.append(el('b', st === 'reset' ? '—' : Math.round(used) + '%'), el('span', st === 'reset' ? '초기화됨' : exp ? '곧 사라짐' : PACE[st] + (over ? ' · 예상 ' + Math.round(proj) + '%' : ''), exp ? 'st-exp' : 'st-' + st));
+    const when = el('div', undefined, 'when');
+    if (st === 'reset') when.append(el('span', '새 값 대기'));
+    else when.append(el('span', dur(l.resets_at - now) + ' 후 초기화'));
+    if (st !== 'reset') {
+      const ps = planText(l, now);
+      if (ps.length) {
+        const sm = el('small', undefined, exp ? 'st-exp' : 'plan');
+        ps.forEach((t, k) => { if (k) sm.append(' · '); sm.append(el('span', t)) });
+        when.append(sm);
+      }
+    }
+    if (now - l.observed_at > STALE) when.append(el('small', dur(now - l.observed_at) + ' 전 값', 'old'));
+    row.title = a.name + ' ' + label(l) + ' — 초기화 ' + hhmm(l.resets_at) + (proj != null ? ' · 이 속도면 초기화 때 약 ' + Math.round(proj) + '%' : '');
+    row.append(who, meter, pct, when);
+    root.append(row);
+    if (l.window_minutes === 10080 || l.closed?.length) {
+      const periods = l.closed || [];
+      const known = periods.filter(p => p.remaining != null);
+      const weekly = l.window_minutes === 10080;
+      const detail = el('details', undefined, 'lnote');
+      const average = known.length ? ' · 확인한 기간 평균 ' + Math.round(known.reduce((n,p) => n+p.remaining, 0)/known.length) + '% 남음' : ' · 확인 불가';
+      detail.append(el('summary', a.name + ' ' + label(l) + (weekly ? ' 최근 4주' : ' 최근 종료 기간') + average));
+      for (const p of periods) detail.append(el('div', dayLabel(p.reset) + ' · ' + (p.remaining == null ? '종료 직전 기록 없음' : '마지막 공식 관측 ' + Math.round(p.remaining) + '% 남음')));
+      if (weekly && periods.length < 4) detail.append(el('div', '기록 없는 기간은 확인 불가'));
+      root.append(detail);
+    }
+  }
+  for (const a of data.accounts) if (a.limits_status) root.append(el('div', a.name + ': 공식 값 확인 불가(' + a.limits_status + ')' + (a.limits.length ? ' — 마지막 값을 보여 줘요' : ''), 'lnote'));
+}
+
+// 하루 권장량·곧 사라짐 글. 하루 이상 한도만.
+function planText(l, now) {
+  if (l.expiring && l.leftover_percent != null) return ['약 ' + Math.round(l.leftover_percent) + '% 남은 채 초기화', '지금 몰아 쓰기'];
+  if (l.daily_budget == null) return [];
+  const out = [l.resets_at - now <= 86400 ? '남은 ' + Math.round(l.daily_budget) + '% 다 써도 돼요' : '하루 ' + Math.round(l.daily_budget) + '%씩 쓰면 딱 맞아요'];
+  if (l.today_used != null) out.push('오늘 ' + Math.round(l.today_used) + '%');
+  return out;
+}
+
+// ── 지금 쓸 계정 ──
+function renderAdvice(now) {
+  const failures = document.getElementById('lookup-failures');
+  failures.replaceChildren(...(data.lookup_failures || []).map(f => el('p', f.account + ' · ' + f.source + ' 공식 한도 · ' + f.message, 'panel box')));
+  const root = document.getElementById('advice');
+  root.replaceChildren();
+  const list = data.advice || [];
+  document.getElementById('advice-sec').classList.toggle('hidden', !list.length);
+  document.getElementById('jump-advice').classList.toggle('hidden', !list.length);
+  for (const v of list) {
+    const box = el('div', undefined, 'panel adv' + (v.state === 'wait' ? ' wait' : ''));
+    box.append(el('span', v.tool, 'tl'));
+    if (v.state === 'wait') {
+      box.append(el('b', '모든 계정이 한도 가까움'));
+      box.append(el('span', v.resets_at > now ? dur(v.resets_at - now) + ' 뒤(' + hhmm(v.resets_at) + ') 풀려요' : '곧 풀려요'));
+    } else {
+      box.append(el('b', v.account));
+      box.append(el('span', v.kind + ' ' + Math.round(v.left_percent) + '% 남음 · ' + dur(v.resets_at - now) + ' 뒤 초기화'));
+    }
+    root.append(box);
+  }
+}
+
+// ── 한도 추이 ──
+const STATE_COLOR = { ok: 'var(--ok)', fast: 'var(--fast)', danger: 'var(--danger)', reset: 'var(--muted)' };
+const pts = h => h.map(([x, y]) => x + ',' + (100 - Math.max(0, Math.min(100, y)))).join(' ');
+// 지난 기간에서 x(기간 진행 %)까지 온 마지막 값
+function prevAt(prev, x) {
+  let v = null;
+  for (const [px, py] of prev) { if (px > x) break; v = py }
+  return v;
+}
+function renderTrends(now) {
+  const root = document.getElementById('trends');
+  root.replaceChildren();
+  const items = limitItems(now).filter(({ l }) => l.window_minutes > 0);
+  document.getElementById('trends-sec').classList.toggle('hidden', !items.length);
+  for (const { a, l, st } of items) {
+    const cur = l.history || [], prev = l.prev_history || [];
+    const card = el('div', undefined, 'panel tcard');
+    const h = el('h3'), nm = el('span', a.name, 'nm');
+    nm.append(el('small', label(l)));
+    h.append(nm, el('b', st === 'reset' ? '—' : Math.round(l.used_percent) + '%', 'st-' + st));
+    card.append(h);
+    const last = cur[cur.length - 1], was = last ? prevAt(prev, last[0]) : null;
+    const cmp = el('div', undefined, 'cmp');
+    if (last && was != null) {
+      const diff = Math.round(last[1] - was);
+      cmp.append(document.createTextNode('지난 기간 이맘때 ' + Math.round(was) + '% '));
+      cmp.append(el('span', diff === 0 ? '(같음)' : '(' + (diff > 0 ? '+' : '') + diff + '%p)', diff > 0 ? 'up' : diff < 0 ? 'down' : ''));
+    }
+    card.append(cmp);
+    const chart = el('div', undefined, 'tchart');
+    const g = svg('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' });
+    for (const y of [0, 50, 100]) g.append(svg('line', { x1: 0, x2: 100, y1: y, y2: y, stroke: 'var(--grid)', 'stroke-width': 1, 'vector-effect': 'non-scaling-stroke' }));
+    g.append(svg('line', { x1: 0, y1: 100, x2: 100, y2: 0, stroke: 'var(--muted)', 'stroke-width': 1.2, 'stroke-dasharray': '4 3', opacity: '.7', 'vector-effect': 'non-scaling-stroke' }));
+    if (prev.length > 1) g.append(svg('polyline', { points: pts(prev), fill: 'none', stroke: 'var(--muted)', 'stroke-width': 1.6, opacity: '.5', 'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke' }));
+    if (cur.length > 1) g.append(svg('polyline', { points: pts(cur), fill: 'none', stroke: STATE_COLOR[st], 'stroke-width': 2.2, 'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke' }));
+    chart.append(g);
+    if (cur.length > 1) {
+      const dot = el('i', undefined, 'now');
+      dot.style.left = last[0] + '%';
+      dot.style.bottom = Math.max(0, Math.min(100, last[1])) + '%';
+      dot.style.background = STATE_COLOR[st];
+      chart.append(dot);
+    } else {
+      // 대각 점선 위에서도 읽히게 글자에 바탕을 깐다.
+      const wait = el('div', undefined, 'wait');
+      wait.append(el('span', '기록을 모으는 중이에요'));
+      chart.append(wait);
+    }
+    chart.setAttribute('role', 'img');
+    chart.setAttribute('aria-label', a.name + ' ' + label(l) + ' 한도 추이' + (last ? ', 기간 ' + Math.round(last[0]) + '% 지점에서 ' + Math.round(last[1]) + '%' : '') + (was != null ? ', 지난 기간 이맘때 ' + Math.round(was) + '%' : ''));
+    card.append(chart);
+    const start = l.resets_at - l.window_minutes * 60, long = l.window_minutes > 1440;
+    // 휴대폰 카드는 좁아서 요일을 뺀다.
+    const narrow = matchMedia('(max-width: 640px)').matches;
+    const at = t => !long ? hhmm(t) : narrow ? parts(t, { month: 'numeric' })('month') + '/' + dayNum(t) : dayLabel(t);
+    const axis = el('div', undefined, 'taxis');
+    axis.append(el('span', at(start)), el('span', '초기화 ' + at(l.resets_at)));
+    card.append(axis);
+    root.append(card);
+  }
+}
+
+// ── 분석 ──
+function totals() {
+  const accs = data.accounts.map((a, i) => ({ a, i, u: a.usage[selected] }));
+  const cur = sum(accs.map(x => x.u.total.output)), prev = sum(accs.map(x => x.u.previous ? x.u.previous.output : 0));
+  const byTool = {};
+  for (const x of accs) for (const r of x.u.rows) byTool[r.tool] = (byTool[r.tool] || 0) + r.output;
+  const n = Math.max(0, ...accs.map(x => (x.u.buckets || []).length));
+  const buckets = [];
+  for (let k = 0; k < n; k++) {
+    const per = accs.map(x => x.u.buckets && x.u.buckets[k] ? sum(Object.values(x.u.buckets[k].tools)) : 0);
+    buckets.push({ start: accs.find(x => x.u.buckets && x.u.buckets[k]).u.buckets[k].start, per, total: sum(per) });
+  }
+  const hours = Array.from({ length: 24 }, (_, h) => sum(accs.map(x => x.u.hours ? x.u.hours[h] : 0)));
+  return { accs, cur, prev, byTool, buckets, hours };
+}
+function peakStart(hours) {
+  let best = -1, at = 0;
+  for (let h = 0; h < 24; h++) { const s = hours[h] + hours[(h + 1) % 24] + hours[(h + 2) % 24]; if (s > best) { best = s; at = h } }
+  return best > 0 ? at : null;
+}
+function peakWindow(hours) {
+  const at = peakStart(hours);
+  return at == null ? null : at + '~' + ((at + 3) % 24 || 24) + '시';
+}
+function mixBar(entries, colorOf) {
+  const total = sum(entries.map(e => e[1]));
+  const bar = el('div', undefined, 'mix'), key = el('div', undefined, 'mixkey');
+  if (!total) return [bar, key];
+  for (const [name, v] of entries) {
+    if (v <= 0) continue;
+    const pct = v / total * 100, part = el('div');
+    part.style.width = pct + '%';
+    part.style.background = colorOf(name);
+    part.title = name + ' ' + Math.round(pct) + '%';
+    bar.append(part);
+    const k = el('span'), d = el('i', undefined, 'dot');
+    d.style.background = colorOf(name);
+    k.append(d, document.createTextNode(name + ' ' + (pct < 1 ? '<1' : pct < 100 ? Math.min(99, Math.round(pct)) : 100) + '%'));
+    key.append(k);
+  }
+  return [bar, key];
+}
+function totalLine(buckets) {
+  // 지나간 칸만 쓴다(오늘은 아직 오지 않은 시간 제외).
+  const vals = buckets.filter(b => b.start <= Date.now() / 1000).map(b => b.total), max = Math.max(0, ...vals);
+  const s = svg('svg', { viewBox: '0 0 120 40', class: 'tline', 'aria-hidden': 'true', preserveAspectRatio: 'none' });
+  if (!max || vals.length < 2) return s;
+  const xy = vals.map((v, k) => [k / (vals.length - 1) * 120, 38 - v / max * 34]);
+  const line = xy.map(([x, y]) => x.toFixed(1) + ',' + y.toFixed(1)).join(' ');
+  s.append(svg('polygon', { points: '0,40 ' + line + ' 120,40', fill: 'var(--soft)', opacity: '.12' }),
+    svg('polyline', { points: line, fill: 'none', stroke: 'var(--soft)', 'stroke-width': 1.8, 'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke' }));
+  return s;
+}
+function stat(lbl, value, unit, sub, extra) {
+  const box = el('div', undefined, 'panel stat');
+  const v = el('div', value, 'v');
+  if (unit) v.append(el('small', unit));
+  box.append(el('div', lbl, 'lb'), v);
+  if (sub) box.append(sub);
+  if (extra) box.append(...extra);
+  return box;
+}
+function renderStats(T) {
+  const root = document.getElementById('stats');
+  root.replaceChildren();
+  document.getElementById('cmp-note').textContent = '비교: ' + PREV_NAME[selected];
+  // 1. 전체 사용
+  const d = delta(T.cur, T.prev), s1 = el('div', undefined, 'sub');
+  s1.append(el('span', d.text, d.cls), document.createTextNode(T.prev ? ' · ' + PREV_NAME[selected] + ' ' + num(T.prev) : ''));
+  root.append(stat('전체 출력', num(T.cur), '토큰', s1, [totalLine(T.buckets)]));
+  // 2. 가장 많이 쓴 계정
+  const ranked = [...T.accs].sort((x, y) => y.u.total.output - x.u.total.output);
+  const top = ranked[0];
+  const share = T.cur ? Math.round(top.u.total.output / T.cur * 100) : 0;
+  const s2 = el('div', T.cur ? '전체의 ' + share + '%' : '이 기간 기록 없음', 'sub');
+  root.append(stat('가장 많이 쓴 계정', T.cur ? top.a.name : '—', null, s2, mixBar(T.accs.map(x => [x.a.name, x.u.total.output]), n => accColor(data.accounts.findIndex(a => a.name === n)))));
+  // 3. 가장 바쁜 때
+  const peak = peakWindow(T.hours);
+  if (selected === 'today') {
+    const busiest = T.buckets.reduce((b, x) => x.total > (b ? b.total : 0) ? x : b, null);
+    root.append(stat('가장 바쁜 시간', busiest ? hourOf(busiest.start) + '시' : '—', null, el('div', busiest ? num(busiest.total) + ' 토큰' : '이 기간 기록 없음', 'sub')));
+  } else {
+    const busiest = T.buckets.reduce((b, x) => x.total > (b ? b.total : 0) ? x : b, null);
+    const avg = T.buckets.length ? T.cur / T.buckets.length : 0;
+    const s3 = el('div', busiest ? num(busiest.total) + ' · 하루 평균의 ' + (avg ? (busiest.total / avg).toFixed(1) : '-') + '배' + (peak ? ' · 주로 ' + peak : '') : '이 기간 기록 없음', 'sub');
+    root.append(stat('가장 바쁜 날', busiest ? dayLabel(busiest.start) : '—', null, s3));
+  }
+  // 4. 사용 경로
+  const tools = Object.entries(T.byTool).sort((x, y) => y[1] - x[1]);
+  const lead = tools[0];
+  const s4 = el('div', lead && T.cur ? '전체의 ' + Math.round(lead[1] / sum(tools.map(t => t[1])) * 100) + '%' : '이 기간 기록 없음', 'sub');
+  // 도구 색은 많이 쓴 순서대로 진하다(회색 단계).
+  const shade = new Map(tools.map(([t], k) => [t, 'var(--t' + Math.min(k, 3) + ')']));
+  root.append(stat('가장 많이 쓴 도구', lead ? lead[0] : '—', null, s4, mixBar(tools, t => shade.get(t))));
+}
+
+// ── 계정 비교 ──
+function renderBars(T) {
+  const root = document.getElementById('bars');
+  root.replaceChildren();
+  document.getElementById('bars-note').textContent = PREV_NAME[selected] + ' 대비';
+  const max = Math.max(1, ...T.accs.map(x => x.u.total.output));
+  for (const x of [...T.accs].sort((p, q) => q.u.total.output - p.u.total.output)) {
+    const row = el('div', undefined, 'brow');
+    const track = el('div', undefined, 'tr');
+    const byTool = {};
+    for (const r of x.u.rows) byTool[r.tool] = (byTool[r.tool] || 0) + r.output;
+    // 계정 색을 기본으로, 도구는 같은 색의 진하기로 나눈다. 많이 쓴 도구가 가장 진하다.
+    const tools = Object.entries(byTool).sort((p, q) => q[1] - p[1]);
+    tools.forEach(([t, v], k) => {
+      const seg = el('div');
+      seg.style.width = (v / max * 100) + '%';
+      seg.style.background = accColor(x.i);
+      seg.style.opacity = String(1 - k * 0.35);
+      seg.title = x.a.name + ' · ' + t + ' ' + num(v);
+      track.append(seg);
+    });
+    const dd = delta(x.u.total.output, x.u.previous ? x.u.previous.output : 0, T.cur);
+    const val = el('div', undefined, 'val');
+    val.append(el('b', num(x.u.total.output)), el('small', dd.text, dd.cls));
+    const nm = el('div', undefined, 'nm'), d = el('i', undefined, 'dot');
+    d.style.background = accColor(x.i);
+    nm.append(d, document.createTextNode(x.a.name));
+    nm.title = x.a.name + (tools.length > 1 ? ' — ' + tools.map(([t, v]) => t + ' ' + num(v)).join(', ') : '');
+    row.append(nm, track, val);
+    root.append(row);
+  }
+}
+function renderTrend(T) {
+  const root = document.getElementById('trend'), hourly = selected === 'today';
+  root.replaceChildren();
+  document.getElementById('trend-title').textContent = hourly ? '시간별 추이 (오늘)' : '날짜별 추이';
+  const max = Math.max(0, ...T.buckets.map(b => b.total));
+  document.getElementById('trend-max').textContent = '';
+  let peaked = false;
+  const cols = el('div', undefined, 'cols'), axis = el('div', undefined, 'axis');
+  cols.setAttribute('role', 'img');
+  cols.setAttribute('aria-label', (hourly ? '시간별' : '날짜별') + ' 출력 그래프, 가장 높은 칸 ' + num(max));
+  if (max) {
+    // 오늘은 아직 오지 않은 시간을 빼고 평균을 낸다.
+    const avg = T.cur / Math.max(1, T.buckets.filter(b => b.start <= Date.now() / 1000).length);
+    const hl = el('div', undefined, 'hl');
+    hl.style.bottom = (avg / max * 100) + '%';
+    hl.append(el('span', '평균 ' + num(avg)));
+    cols.append(hl);
+  }
+  const step = hourly ? 6 : T.buckets.length > 10 ? 5 : 1;
+  T.buckets.forEach((b, k) => {
+    const col = el('div');
+    b.per.forEach((v, i) => {
+      if (v <= 0) return;
+      const seg = el('b');
+      seg.style.height = (v / max * 100) + '%';
+      seg.style.background = accColor(i);
+      col.append(seg);
+    });
+    if (max && !peaked && b.total === max) {
+      peaked = true;
+      const pv = el('span', num(max), 'peak');
+      pv.style.bottom = (b.total / max * 100) + '%';
+      col.append(pv);
+    }
+    const when = hourly ? hourOf(b.start) + '시' : dayLabel(b.start);
+    col.title = when + ' — ' + (b.total ? b.per.map((v, i) => v ? data.accounts[i].name + ' ' + num(v) : '').filter(Boolean).join(', ') : '사용 없음');
+    cols.append(col);
+    const named = hourly ? k % step === 0 : (T.buckets.length - 1 - k) % step === 0;
+    axis.append(el('span', named ? (hourly ? hourOf(b.start) + '시' : dayNum(b.start) + '일') : ''));
+  });
+  root.append(cols, axis);
+  const legend = document.getElementById('trend-legend');
+  legend.replaceChildren();
+  T.accs.forEach(x => { if (!x.u.total.output) return; const s = el('span'), d = el('i', undefined, 'dot'); d.style.background = accColor(x.i); s.append(d, document.createTextNode(x.a.name)); legend.append(s) });
+}
+function renderHeat(T) {
+  const box = document.getElementById('heat-box');
+  box.classList.toggle('hidden', selected === 'today');
+  const root = document.getElementById('heat'), axis = document.getElementById('heat-axis');
+  root.replaceChildren(); axis.replaceChildren();
+  const max = Math.max(0, ...T.hours), peak = peakWindow(T.hours);
+  document.getElementById('heat-peak').textContent = peak ? '주로 ' + peak : '';
+  const at = peakStart(T.hours);
+  T.hours.forEach((v, h) => {
+    const c = el('div');
+    // 안 쓴 칸은 아주 옅게, 조금이라도 쓴 칸은 확실히 보이게.
+    c.style.opacity = max && v > 0 ? String(0.22 + 0.78 * v / max) : '0.07';
+    if (at != null && (h - at + 24) % 24 < 3) c.classList.add('pk');
+    c.title = h + '시 — ' + num(v);
+    root.append(c);
+    axis.append(el('span', h % 6 === 0 ? h + '시' : ''));
+  });
+  root.setAttribute('role', 'img');
+  root.setAttribute('aria-label', '시간대별 사용' + (peak ? ', 주로 ' + peak : ''));
+}
+
+// ── 프로젝트 ──
+const PROJECT_TOP = 8;
+const DIM_PROJECTS = new Set(['일반', '알 수 없음', '기타']);
+function renderProjects(T) {
+  const root = document.getElementById('projects');
+  root.replaceChildren();
+  // 프로젝트마다 계정별 출력과 앞 기간 합계를 모은다.
+  const by = new Map();
+  T.accs.forEach(x => {
+    for (const [name, v] of Object.entries(x.u.projects || {})) {
+      if (!by.has(name)) by.set(name, { name, total: 0, prev: 0, per: new Array(data.accounts.length).fill(0) });
+      const p = by.get(name);
+      p.total += v;
+      p.per[x.i] += v;
+    }
+  });
+  let prevAll = 0, prevUnknown = 0;
+  T.accs.forEach(x => {
+    for (const [name, v] of Object.entries(x.u.prev_projects || {})) {
+      prevAll += v;
+      if (name === '알 수 없음') prevUnknown += v;
+      if (by.has(name)) by.get(name).prev += v;
+    }
+  });
+  // 앞 기간 기록이 없거나 폴더가 남지 않은 기록이 많으면 증감이 무의미하거나 부풀려지므로 비교하지 않는다.
+  const comparable = prevAll > 0 && prevUnknown / prevAll <= 0.3;
+  // 알 수 없음은 양과 상관없이 맨 아래에 둔다.
+  let list = [...by.values()].sort((a, b) => (a.name === '알 수 없음') - (b.name === '알 수 없음') || b.total - a.total);
+  const known = list.filter(p => p.name !== '알 수 없음'), unknown = list.filter(p => p.name === '알 수 없음');
+  if (known.length > PROJECT_TOP) {
+    const rest = known.slice(PROJECT_TOP - 1), other = { name: '그 외 ' + rest.length + '개', total: 0, prev: 0, per: new Array(data.accounts.length).fill(0), group: rest.map(p => p.name) };
+    for (const p of rest) { other.total += p.total; other.prev += p.prev; p.per.forEach((v, i) => other.per[i] += v) }
+    list = [...known.slice(0, PROJECT_TOP - 1), other, ...unknown];
+  }
+  const sumAll = sum(list.map(p => p.total));
+  document.getElementById('projects-sec').classList.toggle('hidden', !sumAll);
+  document.getElementById('projects-note').textContent = comparable ? PREV_NAME[selected] + ' 대비' : PREV_NAME[selected] + (prevAll ? '은 폴더 기록이 부족해' : '은 기록이 없어') + ' 비교하지 않아요';
+  const max = Math.max(1, ...list.map(p => p.total));
+  for (const p of list) {
+    const row = el('div', undefined, 'brow prow');
+    const dim = DIM_PROJECTS.has(p.name) || !!p.group;
+    const nm = el('div', p.name, 'nm' + (dim ? ' dim' : ''));
+    nm.title = p.group ? p.group.join(', ') : p.name;
+    const track = el('div', undefined, 'tr');
+    p.per.forEach((v, i) => {
+      if (v <= 0) return;
+      const seg = el('div');
+      seg.style.width = (v / max * 100) + '%';
+      seg.style.background = dim ? 'var(--a4)' : accColor(i);
+      if (dim) seg.style.opacity = String(Math.max(0.35, 1 - i * 0.2));
+      seg.title = p.name + ' · ' + data.accounts[i].name + ' ' + num(v);
+      track.append(seg);
+    });
+    const share = p.total / sumAll * 100;
+    const dd = delta(p.total, p.prev, sumAll), val = el('div', undefined, 'val'), sm = el('small');
+    sm.append(document.createTextNode((share < 1 ? '<1' : Math.round(share)) + '%' + (comparable ? ' · ' : '')));
+    if (comparable) sm.append(el('span', dd.text, dd.cls));
+    val.append(el('b', num(p.total)), sm);
+    row.append(nm, track, val);
+    root.append(row);
+  }
+  const legend = document.getElementById('projects-legend');
+  legend.replaceChildren();
+  T.accs.forEach(x => { if (!sum(Object.values(x.u.projects || {}))) return; const s = el('span'), d = el('i', undefined, 'dot'); d.style.background = accColor(x.i); s.append(d, document.createTextNode(x.a.name)); legend.append(s) });
+}
+
+// ── 계정 상세 ──
+function isOpen(name) { try { return localStorage.getItem('open:' + name) === '1' } catch (_) { return false } }
+function remember(name, open) { try { localStorage.setItem('open:' + name, open ? '1' : '0') } catch (_) {} }
+function spark(buckets, color) {
+  const vals = buckets.map(b => sum(Object.values(b.tools))), max = Math.max(0, ...vals);
+  const s = svg('svg', { viewBox: '0 0 120 26', class: 'spark', 'aria-hidden': 'true', preserveAspectRatio: 'none' });
+  if (!max || vals.length < 2) return s;
+  const pts = vals.map((v, k) => (k / (vals.length - 1) * 118 + 1).toFixed(1) + ',' + (24 - v / max * 22).toFixed(1)).join(' ');
+  s.append(svg('polyline', { points: pts, fill: 'none', stroke: color, 'stroke-width': 1.8, 'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke' }));
+  return s;
+}
+function estimateText(e) {
+  if (!e || (!e.known && !e.unknown)) return '사용 기록 없음';
+  const hint = '단가를 config.json의 prices에 입력하세요';
+  if (!e.known) return '알 수 없음 · ' + hint;
+  const amount = e.usd.toLocaleString('en-US', {style:'currency', currency:'USD', maximumFractionDigits:6});
+  return e.unknown ? '계산 가능 부분 ' + amount + ' · 일부 항목은 알 수 없음' : amount;
+}
+function renderAccounts() {
+  const total = {usd:0, known:0, unknown:0};
+  for (const a of data.accounts) {
+    const e = a.usage[selected].estimate;
+    if (e) for (const k of Object.keys(total)) total[k] += e[k];
+  }
+  document.getElementById('value-total').textContent = '전체 API 환산 추정액 · ' + estimateText(total);
+  const root = document.getElementById('accounts');
+  root.replaceChildren();
+  data.accounts.forEach((a, i) => {
+    const u = a.usage[selected];
+    const box = el('details', undefined, 'acc');
+    box.open = isOpen(a.name);
+    const sm = el('summary'), d = el('i', undefined, 'dot'), nm = el('span', undefined, 'nm');
+    d.style.background = accColor(i);
+    nm.append(d, document.createTextNode(a.name));
+    sm.append(el('span', '›', 'chev'), nm, spark(u.buckets || [], accColor(i)), el('span', num(u.total.output) + ' 출력', 'num'), el('span', num(u.total.count) + '건', 'num'));
+    sm.addEventListener('click', () => remember(a.name, !box.open));
+    box.append(sm);
+    const body = el('div', undefined, 'accbody');
+    body.append(el('p', 'API 환산 추정액 · ' + estimateText(u.estimate), 'when'));
+    if (!a.limits.length && a.limits_note) body.append(el('div', a.limits_note, 'lnote'));
+    if (!u.rows.length) body.append(el('p', '이 기간에 기록이 없어요.', 'when'));
+    else {
+      const table = el('table'), head = el('tr'), thead = el('thead'), tbody = el('tbody');
+      for (const h of ['도구', '모델', '건수', '출력', '새 입력', '캐시 읽기']) head.append(el('th', h));
+      thead.append(head);
+      for (const r of u.rows) {
+        const tr = el('tr');
+        for (const v of [r.tool, r.model, num(r.count), num(r.output), num(r.input), num(r.cached_input)]) tr.append(el('td', v));
+        tbody.append(tr);
+      }
+      table.append(thead, tbody);
+      body.append(table);
+    }
+    box.append(body);
+    root.append(box);
+  });
+}
+
+function syncJump() {
+  for (const a of document.querySelectorAll('#jump a')) {
+    const sec = document.querySelector(a.getAttribute('href'));
+    a.classList.toggle('hidden', !sec || sec.classList.contains('hidden'));
+  }
+}
+function render() {
+  if (!data.periods.some(p => p.id === selected)) selected = '7d';
+  const now = Date.now() / 1000;
+  if (!cloudMode) globalThis.syncAppBadge?.(navigator, data.urgent_until);
+  const since = data.last_collect == null ? null : now - data.last_collect;
+  const updated = document.getElementById('updated');
+  updated.textContent = since == null ? '수집 기록 없음' : since < 60 ? '방금 갱신' : dur(since) + ' 전 갱신';
+  updated.title = hhmm(data.generated_at) + ' 기준';
+  document.getElementById('warning').classList.toggle('hidden', data.last_collect == null || now - data.last_collect <= 1800);
+  const nav = document.getElementById('periods');
+  nav.replaceChildren();
+  for (const p of data.periods) {
+    const b = el('button', PERIOD_SHORT[p.id] || p.name);
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(p.id === selected));
+    b.onclick = () => { selected = p.id; try { localStorage.setItem('period', selected) } catch (_) {} render() };
+    nav.append(b);
+  }
+  renderAdvice(now);
+  renderLimits(now);
+  renderTrends(now);
+  const T = totals();
+  renderStats(T);
+  renderBars(T);
+  renderTrend(T);
+  renderHeat(T);
+  renderProjects(T);
+  renderAccounts();
+  syncJump();
+}
+
+// 시간대 분포: 처음엔 PC에서 펼치고 휴대폰에서 접는다. 사용자가 바꾸면 기억한다.
+(() => {
+  const box = document.getElementById('heat-box');
+  let saved = null;
+  try { saved = localStorage.getItem('heat-open') } catch (_) {}
+  box.open = saved == null ? !matchMedia('(max-width: 640px)').matches : saved === '1';
+  // 처음 정한 값이 저장되지 않도록 사용자가 누를 때만 기억한다(toggle 이벤트는 코드로 열어도 난다).
+  box.querySelector('summary').addEventListener('click', () => { try { localStorage.setItem('heat-open', box.open ? '0' : '1') } catch (_) {} });
+})();
+
+// 갱신: 수집(5분마다) 직후에만 서버에 묻는다. 바뀌지 않았으면 서버가 본문 없이(304) 답한다.
+// 화면을 안 볼 때는 멈추고, 다시 보면 바로 확인한다. 남은 시간 글자는 받지 않고 1분마다 다시 그린다.
+const COLLECT_EVERY = 300, COLLECT_SLACK = 30, RETRY = 60000;
+let timer = null;
+function schedule(ms) {
+  clearTimeout(timer);
+  timer = document.hidden ? null : setTimeout(refresh, ms);
+}
+function nextCheck() {
+  if (!data || data.last_collect == null) return RETRY;
+  const due = (data.last_collect + COLLECT_EVERY + COLLECT_SLACK) * 1000 - Date.now();
+  return due > 15000 ? Math.min(due, (COLLECT_EVERY + COLLECT_SLACK) * 1000) : RETRY;
+}
+let cloudRequest = 0;
+function clearCloud() {
+  document.documentElement.classList.remove('cloud-ready');
+  data = null;
+  for (const id of ['updated','periods','lookup-failures','advice','limits','trends','stats','cmp-note','bars','bars-note','trend','trend-title','trend-max','trend-legend','heat','heat-peak','heat-axis','projects','projects-note','projects-legend','accounts','value-total']) document.getElementById(id).replaceChildren();
+  document.getElementById('updated').removeAttribute('title');
+}
+async function refresh() {
+  const request = cloudMode ? ++cloudRequest : 0;
+  try {
+    const response = cloudMode
+      ? await fetch('/api/dashboard', { cache: 'no-store', mode: 'same-origin', redirect: 'error' })
+      : await fetch('data.json', { cache: 'no-cache' });
+    if (!response.ok) throw Error('HTTP ' + response.status);
+    const fresh = await response.json();
+    if (cloudMode && request !== cloudRequest) return;
+    if (cloudMode && fresh.version !== 1) throw Error('snapshot version');
+    const changed = !data || fresh.generated_at !== data.generated_at;
+    data = fresh;
+    if (changed) render();
+    else if (!cloudMode) globalThis.syncAppBadge?.(navigator, data.urgent_until);
+    if (cloudMode) document.documentElement.classList.add('cloud-ready');
+    else pushInit().catch(() => {});
+    document.getElementById('error').textContent = '';
+  } catch (e) {
+    if (cloudMode && request !== cloudRequest) return;
+    document.getElementById('error').textContent = '새 데이터를 불러오지 못했어요.';
+    if (cloudMode) clearCloud();
+    else if (data) render();
+  }
+  schedule(nextCheck());
+}
+// 바로가기 줄이 위에 붙었을 때만 아래 선을 긋는다.
+new IntersectionObserver(([e]) => document.getElementById('jump').classList.toggle('stuck', e.intersectionRatio < 1), { threshold: 1, rootMargin: '-1px 0px 0px 0px' }).observe(document.getElementById('jump'));
+refresh();
+setInterval(() => { if (data && !document.hidden) render() }, 60000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) schedule(0); else refresh() });
+if (cloudMode) {
+  window.addEventListener('pagehide', () => { ++cloudRequest; clearCloud(); });
+  window.addEventListener('pageshow', e => { if (e.persisted) refresh(); });
+}
+// 홈 화면 설치·끊김 대비. 실패해도 화면은 그대로 쓴다.
+if (!cloudMode && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+// 한도 알림: data.json에 공개 키가 있을 때만(수집기 설정 push) 버튼을 보여 준다.
+const push = {ready: false, synced: false};
+function keyBytes(k) {
+  const s = atob(k.replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(s, c => c.charCodeAt(0));
+}
+async function pushPost(action, body) {
+  const r = await fetch('push/' + action, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  if (!r.ok) throw Error('HTTP ' + r.status);
+}
+async function pushSub() {
+  const reg = await navigator.serviceWorker.ready;
+  return reg.pushManager.getSubscription();
+}
+function pushMenu(open, msg, buttons) {
+  const menu = document.getElementById('push-menu');
+  menu.classList.toggle('hidden', !open);
+  // 휴대폰에선 버튼 줄 기준으로 펼치므로(줄이 두 줄로 접힐 수 있음) 버튼 바로 아래로 맞춘다.
+  if (open && matchMedia('(max-width: 640px)').matches) {
+    const row = menu.offsetParent.getBoundingClientRect(), btn = document.getElementById('push-btn').getBoundingClientRect();
+    menu.style.top = Math.round(btn.bottom - row.top + 6) + 'px';
+  } else menu.style.top = '';
+  document.getElementById('push-btn').setAttribute('aria-expanded', open);
+  if (msg != null) document.getElementById('push-msg').textContent = msg;
+  menu.querySelector('div').style.display = buttons ? '' : 'none';
+}
+function pushLabel(state) {
+  const b = document.getElementById('push-btn');
+  b.textContent = {on: '알림 켜짐', blocked: '알림 막힘', off: '알림 켜기', ios: '알림 켜기'}[state];
+  b.className = 'pushb' + (state === 'on' ? ' on' : state === 'blocked' ? ' blocked' : '');
+  push.state = state;
+}
+async function pushInit() {
+  if (push.ready || !data || !data.push_key || !('serviceWorker' in navigator)) return;
+  push.ready = true;
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if (!('PushManager' in window) || !('Notification' in window)) {
+    if (!(ios && !standalone)) return; // 알림을 못 받는 브라우저면 버튼을 숨긴다
+    pushLabel('ios');
+  } else if (Notification.permission === 'denied') {
+    pushLabel('blocked');
+  } else {
+    const sub = await pushSub().catch(() => null);
+    pushLabel(sub && Notification.permission === 'granted' ? 'on' : 'off');
+    // 켜져 있으면 서버 쪽 구독을 한 번 다시 맞춘다(키가 바뀌었으면 새로 구독).
+    if (sub && !push.synced) {
+      push.synced = true;
+      const cur = sub.options && sub.options.applicationServerKey;
+      const same = !cur || new Uint8Array(cur).join() === keyBytes(data.push_key).join();
+      (same ? pushPost('subscribe', sub.toJSON()) : sub.unsubscribe().then(() => pushOn(true))).catch(() => {});
+    }
+  }
+  document.getElementById('pushw').classList.remove('hidden');
+}
+async function pushOn(quiet) {
+  const reg = await navigator.serviceWorker.ready;
+  const sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: keyBytes(data.push_key)});
+  await pushPost('subscribe', sub.toJSON());
+  pushLabel('on');
+  if (!quiet) await pushPost('test', {endpoint: sub.endpoint});
+}
+document.getElementById('push-btn').addEventListener('click', async () => {
+  const menu = document.getElementById('push-menu');
+  if (!menu.classList.contains('hidden')) return pushMenu(false);
+  if (push.state === 'ios') return pushMenu(true, "아이폰은 Safari 공유 버튼 → '홈 화면에 추가'로 연 앱에서만 알림을 켤 수 있어요.", false);
+  if (push.state === 'blocked') return pushMenu(true, '이 기기에서 알림이 막혀 있어요. 휴대폰 설정 → 알림에서 이 앱(또는 브라우저)을 허용해 주세요.', false);
+  if (push.state === 'on') return pushMenu(true, '주간 한도가 빠름·위험이 되거나 곧 사라질 때, 5시간 한도가 90%를 넘을 때 알려 드려요(기간마다 한 번).', true);
+  pushMenu(true, '켜는 중…', false);
+  try {
+    if (await Notification.requestPermission() !== 'granted') {
+      pushLabel(Notification.permission === 'denied' ? 'blocked' : 'off');
+      return pushMenu(true, '알림을 허용하지 않아 켜지 못했어요.', false);
+    }
+    await pushOn(false);
+    pushMenu(true, '켰어요. 시험 알림이 곧 와요. 안 오면 휴대폰의 방해 금지·알림 설정을 확인해 주세요.', true);
+  } catch (e) {
+    pushMenu(true, '켜지 못했어요(' + e.message + '). 잠시 뒤 다시 눌러 주세요.', false);
+  }
+});
+document.addEventListener('click', e => {
+  if (!document.getElementById('pushw').contains(e.target)) pushMenu(false);
+});
+document.getElementById('push-test').addEventListener('click', async () => {
+  try {
+    const sub = await pushSub();
+    if (!sub) throw Error('구독 없음');
+    await pushPost('test', {endpoint: sub.endpoint});
+    pushMenu(true, '시험 알림을 보냈어요.', true);
+  } catch (e) {
+    pushMenu(true, '보내지 못했어요(' + e.message + ').', true);
+  }
+});
+document.getElementById('push-off').addEventListener('click', async () => {
+  try {
+    const sub = await pushSub();
+    if (sub) {
+      await pushPost('unsubscribe', {endpoint: sub.endpoint}).catch(() => {});
+      await sub.unsubscribe();
+    }
+    pushLabel('off');
+    pushMenu(true, '알림을 껐어요.', false);
+  } catch (e) {
+    pushMenu(true, '끄지 못했어요(' + e.message + ').', true);
+  }
+});
 </script></body></html>
