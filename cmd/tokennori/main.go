@@ -2,11 +2,14 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/EHWIYA/tokennori/internal/cloud"
 	"github.com/EHWIYA/tokennori/internal/config"
 	"github.com/EHWIYA/tokennori/internal/lock"
+	"github.com/EHWIYA/tokennori/internal/push"
 	"github.com/EHWIYA/tokennori/internal/source/claude"
 	"github.com/EHWIYA/tokennori/internal/source/codex"
 	"github.com/EHWIYA/tokennori/internal/source/hermes"
@@ -28,7 +31,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 0
 	}
 	if len(args) == 0 {
-		fmt.Fprintln(stdout, "사용법: tokennori [--version] | collect [옵션] | status [옵션] | web [옵션] | demo [옵션]")
+		fmt.Fprintln(stdout, "사용법: tokennori [--version] | collect [옵션] | status [옵션] | web [옵션] | push-serve [옵션] | demo [옵션]")
 		return 0
 	}
 	if args[0] == "demo" {
@@ -36,6 +39,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	if args[0] == "web" {
 		return runWeb(args[1:], stderr)
+	}
+	if args[0] == "push-serve" {
+		return runPushServe(args[1:], stderr)
 	}
 	if args[0] == "status" {
 		return runStatus(args[1:], stdout, stderr)
@@ -170,6 +176,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 			}
 		}
 	}
+	// 한도 기록은 35일만 둔다(주간 그래프는 이번·지난 2주만 쓴다).
+	if e = s.PruneHistory(time.Now().AddDate(0, 0, -35).Unix()); e != nil {
+		fmt.Fprintln(stderr, "한도 기록 정리:", e)
+		return 1
+	}
 	// 새 기록이 없어도 수집이 돌았다는 것을 status가 알 수 있게 남긴다.
 	if e = s.SetMeta("last_collect", strconv.FormatInt(time.Now().Unix(), 10)); e != nil {
 		fmt.Fprintln(stderr, e)
@@ -181,10 +192,45 @@ func run(args []string, stdout, stderr io.Writer) int {
 			dir = *webDir
 		}
 	})
+	now := time.Now()
+	var sender *push.Sender
+	if c.Push {
+		k, err := push.LoadOrCreateKey(pushKeyPath(*dbFlag))
+		if err != nil {
+			fmt.Fprintln(stderr, "알림 키:", err)
+		} else {
+			c.PushKey = push.PublicKey(k)
+			sender = &push.Sender{Key: k}
+		}
+	}
+	var data web.Data
 	if dir != "" {
-		if e = web.Write(s.DB, c, config.ExpandHome(dir, *homeFlag), time.Now()); e != nil {
+		if data, e = web.WriteData(s.DB, c, config.ExpandHome(dir, *homeFlag), now); e != nil {
 			fmt.Fprintln(stderr, "웹 파일 쓰기:", e)
 			return 1
+		}
+	} else if sender != nil {
+		if data, e = web.Build(s.DB, c, now); e != nil {
+			fmt.Fprintln(stderr, "알림 판단:", e)
+			return 1
+		}
+	}
+	if sender != nil {
+		notify(s, *sender, data, c, now, stderr)
+	}
+	cloudURL := c.CloudSnapshotURL
+	if endpoint := os.Getenv("TOKENNORI_CLOUD_SNAPSHOT_URL"); endpoint != "" {
+		cloudURL = endpoint
+	}
+	if cloudURL != "" {
+		p := cloud.Publisher{URL: cloudURL, Token: cloudCredential("writer", "TOKENNORI_CLOUD_WRITE_TOKEN")}
+		key := cloudCredential("pseudonym", "TOKENNORI_CLOUD_PSEUDONYM_KEY")
+		if !p.Valid() || len(key) < 32 || key == p.Token {
+			fmt.Fprintln(stderr, cloud.ErrConfig)
+		} else if payload, err := web.BuildCloud(s.DB, c, now, key); err != nil {
+			fmt.Fprintln(stderr, err) // 고정 문구만 반환한다.
+		} else if err := p.Send(context.Background(), payload); err != nil {
+			fmt.Fprintln(stderr, err)
 		}
 	}
 	if !*quiet {

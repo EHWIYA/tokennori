@@ -53,3 +53,27 @@ func TestCollect(t *testing.T) {
 		t.Fatalf("%+v %v", r, e)
 	}
 }
+
+func TestCwd(t *testing.T) {
+	h := t.TempDir()
+	dir := filepath.Join(h, "projects", "p")
+	os.MkdirAll(dir, 0700)
+	line := func(id, cwd string) string {
+		return fmt.Sprintf(`{"timestamp":"2026-01-02T03:04:05Z","cwd":%q,"message":{"id":%q,"model":"x","usage":{"output_tokens":5}},"type":"assistant"}`, cwd, id)
+	}
+	os.WriteFile(filepath.Join(dir, "a.jsonl"), []byte(line("a", "/w/one")+"\n"+line("b", "/w/two")+"\n"), 0600)
+	s, e := store.Open(filepath.Join(h, "out.db"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer s.Close()
+	if _, e = Collect(s, config.Account{Home: h, ID: "t"}); e != nil {
+		t.Fatal(e)
+	}
+	var a, b string
+	s.DB.QueryRow(`SELECT cwd FROM usage WHERE event_key='msg:a'`).Scan(&a)
+	s.DB.QueryRow(`SELECT cwd FROM usage WHERE event_key='msg:b'`).Scan(&b)
+	if a != "/w/one" || b != "/w/two" {
+		t.Fatalf("%q %q", a, b)
+	}
+}

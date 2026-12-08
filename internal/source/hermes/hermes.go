@@ -49,10 +49,17 @@ func Collect(s *store.Store, a config.Account) (Result, error) {
 			return out, e
 		}
 	}
-	query := `SELECT session_id, model, billing_provider, billing_base_url, billing_mode, task, COALESCE(input_tokens,0), COALESCE(output_tokens,0), COALESCE(cache_read_tokens,0), COALESCE(cache_write_tokens,0), COALESCE(reasoning_tokens,0), last_seen FROM session_model_usage`
+	// 작업 폴더는 sessions.cwd에 있다. 예전 Hermes처럼 없으면 빈 값으로 둔다.
+	// sessions에도 model·토큰 같은 이름의 열이 있어 모든 열에 u.를 붙인다.
+	cwd, join := `''`, ``
+	var n int
+	if db.QueryRow(`SELECT count(*) FROM pragma_table_info('sessions') WHERE name IN ('id','cwd')`).Scan(&n) == nil && n == 2 {
+		cwd, join = `COALESCE(s.cwd,'')`, ` LEFT JOIN sessions s ON s.id=u.session_id`
+	}
+	query := `SELECT u.session_id, u.model, u.billing_provider, u.billing_base_url, u.billing_mode, u.task, COALESCE(u.input_tokens,0), COALESCE(u.output_tokens,0), COALESCE(u.cache_read_tokens,0), COALESCE(u.cache_write_tokens,0), COALESCE(u.reasoning_tokens,0), u.last_seen, ` + cwd + ` FROM session_model_usage u` + join
 	var rows *sql.Rows
 	if hasState {
-		rows, e = db.Query(query+` WHERE last_seen >= ?`, st.LastSeen-600)
+		rows, e = db.Query(query+` WHERE u.last_seen >= ?`, st.LastSeen-600)
 	} else {
 		rows, e = db.Query(query)
 	}
@@ -71,10 +78,10 @@ func Collect(s *store.Store, a config.Account) (Result, error) {
 	}
 	defer tx.Rollback()
 	for rows.Next() {
-		var session, model, provider, base, mode, task string
+		var session, model, provider, base, mode, task, dir string
 		var input, output, cached, write, reason int64
 		var seen sql.NullFloat64
-		if e = rows.Scan(&session, &model, &provider, &base, &mode, &task, &input, &output, &cached, &write, &reason, &seen); e != nil {
+		if e = rows.Scan(&session, &model, &provider, &base, &mode, &task, &input, &output, &cached, &write, &reason, &seen, &dir); e != nil {
 			out.Errors = append(out.Errors, fmt.Errorf("확인 불가: %s: %v", path, e))
 			return Result{Errors: out.Errors}, nil
 		}
@@ -87,7 +94,7 @@ func Collect(s *store.Store, a config.Account) (Result, error) {
 			provider = "보조"
 		}
 		key := strings.Join([]string{session, base, mode, task, model}, "|")
-		added, err := store.PutUsage(tx, store.Usage{Source: "hermes", Account: a.ID + ":" + provider, Key: key, Model: model, TS: int64(seen.Float64), Input: input, CachedInput: cached, CacheWrite: write, Output: output, Reasoning: reason})
+		added, err := store.PutUsage(tx, store.Usage{Source: "hermes", Account: a.ID + ":" + provider, Key: key, Model: model, Cwd: dir, TS: int64(seen.Float64), Input: input, CachedInput: cached, CacheWrite: write, Output: output, Reasoning: reason})
 		if err != nil {
 			return Result{}, err
 		}

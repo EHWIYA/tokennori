@@ -70,7 +70,7 @@ func TestStatus(t *testing.T) {
 		t.Fatalf("code %d: %s", code, errout.String())
 	}
 	text := out.String()
-	for _, want := range []string{"주간", "11%", "1일 17시간 뒤", "초기화됨 — 새 값 대기", "⚠ 오래됨", "계정 A", "도구", "CLI", "계정 H", "Claude Code", "12.3만", "마지막 수집: 11-24 16:39 (1분 전)"} {
+	for _, want := range []string{"주간", "11%", "1일 17시간 뒤", "초기화됨 — 새 값 대기", "⚠ 오래됨", "계정 A", "도구", "Codex", "계정 H", "Claude Code", "12.3만", "마지막 수집: 11-24 16:39 (1분 전)"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("없음 %q:\n%s", want, text)
 		}

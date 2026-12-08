@@ -79,3 +79,31 @@ func TestUnavailable(t *testing.T) {
 		t.Fatalf("%+v %v", r, e)
 	}
 }
+
+func TestCwd(t *testing.T) {
+	h := t.TempDir()
+	db, e := sql.Open("sqlite", filepath.Join(h, "state.db"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer db.Close()
+	_, e = db.Exec(`CREATE TABLE session_model_usage(session_id TEXT, model TEXT, billing_provider TEXT, billing_base_url TEXT, billing_mode TEXT, task TEXT, input_tokens INTEGER, output_tokens INTEGER, cache_read_tokens INTEGER, cache_write_tokens INTEGER, reasoning_tokens INTEGER, last_seen REAL); CREATE TABLE sessions(id TEXT, model TEXT, billing_provider TEXT, input_tokens INTEGER, output_tokens INTEGER, last_seen REAL, cwd TEXT); INSERT INTO session_model_usage VALUES('s1','m','p','','','',1,2,3,4,5,1000),('s2','m','p','','','',1,2,3,4,5,1001); INSERT INTO sessions VALUES('s1','x','y',9,9,9,'/w/one')`)
+	if e != nil {
+		t.Fatal(e)
+	}
+	s, e := store.Open(filepath.Join(h, "out.db"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer s.Close()
+	r, e := Collect(s, config.Account{Home: h, ID: "t"})
+	if e != nil || r.Added != 2 || len(r.Errors) != 0 {
+		t.Fatalf("%+v %v", r, e)
+	}
+	var one, two string
+	s.DB.QueryRow(`SELECT cwd FROM usage WHERE event_key LIKE 's1|%'`).Scan(&one)
+	s.DB.QueryRow(`SELECT cwd FROM usage WHERE event_key LIKE 's2|%'`).Scan(&two)
+	if one != "/w/one" || two != "" {
+		t.Fatalf("%q %q", one, two)
+	}
+}

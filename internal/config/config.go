@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 type Account struct {
@@ -15,14 +16,33 @@ type Account struct {
 	ID        string            `json:"-"`
 	Providers map[string]string `json:"providers,omitempty"`
 }
+
+// Price는 100만 토큰당 USD다. nil은 미설정이고 명시한 0은 무료다.
+type Price struct {
+	Input       *float64 `json:"input"`
+	CachedInput *float64 `json:"cached_input"`
+	CacheWrite  *float64 `json:"cache_write"`
+	Output      *float64 `json:"output"`
+}
 type Config struct {
-	WebDir            string    `json:"web_dir"`
-	Timezone          string    `json:"timezone"`
-	Codex             []Account `json:"codex"`
-	Claude            []Account `json:"claude"`
-	Hermes            []Account `json:"hermes"`
-	OfficialLimits    *bool     `json:"official_limits"`
-	SkipAutoDiscovery bool      `json:"skip_auto_discovery"`
+	Prices            map[string]Price `json:"prices,omitempty"`
+	QuietHours        string           `json:"quiet_hours,omitempty"`
+	WebDir            string           `json:"web_dir"`
+	CloudSnapshotURL  string           `json:"cloud_snapshot_url,omitempty"`
+	Timezone          string           `json:"timezone"`
+	Codex             []Account        `json:"codex"`
+	Claude            []Account        `json:"claude"`
+	Hermes            []Account        `json:"hermes"`
+	OfficialLimits    *bool            `json:"official_limits"`
+	SkipAutoDiscovery bool             `json:"skip_auto_discovery"`
+	// Projects는 여러 작업 폴더를 한 프로젝트 이름으로 묶는다. 예: {"샘플 프로젝트": ["~/examples/sample-web", "~/examples/sample-api"]}
+	Projects map[string][]string `json:"projects,omitempty"`
+	// Push를 켜면 한도 알림을 휴대폰 푸시로 보낸다(수신기·nginx 설정이 함께 필요, docs/DEPLOY.md).
+	Push bool `json:"push"`
+	// Home은 물결표(~)와 프로젝트 이름을 풀 때 쓰는 홈 폴더다.
+	Home string `json:"-"`
+	// PushKey는 실행 중에 채우는 알림 공개 키다(화면이 구독할 때 쓴다).
+	PushKey string `json:"-"`
 }
 
 func DefaultPath(home, env, fallback string) string {
@@ -41,6 +61,17 @@ func Load(path, home string) (Config, error) {
 	} else if !os.IsNotExist(err) {
 		return c, fmt.Errorf("설정 읽기: %w", err)
 	}
+	if _, err := QuietAt(c.QuietHours, c.Timezone, time.Time{}); err != nil {
+		return c, err
+	}
+	for model, p := range c.Prices {
+		for _, rate := range []*float64{p.Input, p.CachedInput, p.CacheWrite, p.Output} {
+			if rate != nil && *rate < 0 {
+				return c, fmt.Errorf("%s 모델의 단가는 0 이상이어야 합니다", model)
+			}
+		}
+	}
+	c.Home = home
 	configuredClaude, configuredHermes := c.Claude, c.Hermes
 	seen := map[string]bool{}
 	accounts := []Account{}
@@ -139,7 +170,7 @@ func Load(path, home string) (Config, error) {
 
 // Label은 저장된 계정을 구독 이름과 도구 이름으로 바꾼다.
 func (c Config) Label(source, id string) (string, string) {
-	accounts, tool := c.Codex, "CLI"
+	accounts, tool := c.Codex, "Codex"
 	if source == "claude" {
 		accounts, tool = c.Claude, "Claude Code"
 	}
@@ -183,3 +214,47 @@ func ExpandHome(path, home string) string {
 
 // LimitsEnabled는 설정이 없으면 공식 조회를 켠다.
 func (c Config) LimitsEnabled() bool { return c.OfficialLimits == nil || *c.OfficialLimits }
+
+// workspaceDirs는 그 아래 한 단계가 프로젝트 이름인 폴더다(예: ~/apps/<이름>).
+var workspaceDirs = map[string]bool{"apps": true, "projects": true, "src": true, "code": true, "repos": true, "work": true, "dev": true}
+
+// Project는 작업 폴더를 프로젝트 이름으로 바꾼다.
+//   - 설정 projects에 걸리면 그 이름(가장 긴 경로가 먼저)
+//   - ~/apps/<이름>/… 처럼 작업 폴더 아래면 <이름>, 홈 아래 다른 폴더면 첫 폴더 이름
+//   - 홈 자체나 숨김 폴더(~/.hermes 등)는 "일반", 홈 밖은 "기타", 기록이 없으면 "알 수 없음"
+func (c Config) Project(cwd string) string {
+	if cwd == "" {
+		return "알 수 없음"
+	}
+	cwd = filepath.Clean(cwd)
+	best, bestLen := "", -1
+	for name, paths := range c.Projects {
+		for _, p := range paths {
+			p = filepath.Clean(ExpandHome(p, c.Home))
+			if (cwd == p || strings.HasPrefix(cwd, p+string(filepath.Separator))) && (len(p) > bestLen || len(p) == bestLen && name < best) {
+				best, bestLen = name, len(p)
+			}
+		}
+	}
+	if best != "" {
+		return best
+	}
+	if c.Home == "" {
+		return filepath.Base(cwd)
+	}
+	rel, err := filepath.Rel(filepath.Clean(c.Home), cwd)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return "기타"
+	}
+	if rel == "." {
+		return "일반"
+	}
+	parts := strings.Split(rel, string(filepath.Separator))
+	if strings.HasPrefix(parts[0], ".") {
+		return "일반"
+	}
+	if workspaceDirs[parts[0]] && len(parts) > 1 {
+		return parts[1]
+	}
+	return parts[0]
+}

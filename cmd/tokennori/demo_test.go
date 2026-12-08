@@ -72,6 +72,26 @@ func TestDemoFixture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	var sample struct {
+		Accounts []struct {
+			Limits []struct {
+				Minutes int64 `json:"window_minutes"`
+				Closed  []struct {
+					Remaining *float64 `json:"remaining"`
+				} `json:"closed"`
+			} `json:"limits"`
+		} `json:"accounts"`
+	}
+	if err = json.Unmarshal(got, &sample); err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range sample.Accounts {
+		for _, l := range a.Limits {
+			if l.Minutes == 10080 && (len(l.Closed) != 4 || l.Closed[2].Remaining != nil || l.Closed[0].Remaining == nil || *l.Closed[0].Remaining != 42) {
+				t.Fatal("최근 4주 공식 관측과 누락 예시가 다릅니다")
+			}
+		}
+	}
 	fixture := filepath.Join("..", "..", "testdata", "web", "data.json")
 	if os.Getenv("TOKENNORI_UPDATE_DEMO_FIXTURE") == "1" {
 		if err = os.WriteFile(fixture, got, 0644); err != nil {

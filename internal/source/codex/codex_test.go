@@ -105,3 +105,44 @@ func TestLegacyAndLimits(t *testing.T) {
 		t.Fatalf("%v %v", used, e)
 	}
 }
+
+func TestCwd(t *testing.T) {
+	root := t.TempDir()
+	home := filepath.Join(root, ".codex")
+	dir := filepath.Join(home, "sessions")
+	os.MkdirAll(dir, 0700)
+	s, e := store.Open(filepath.Join(root, "db"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer s.Close()
+	a := config.Account{Home: home, ID: ".codex"}
+	line := func(typ, payload string) string {
+		return fmt.Sprintf(`{"timestamp":"2026-01-02T03:04:05Z","type":"%s","payload":%s}`+"\n", typ, payload)
+	}
+	usage := func(id string) string {
+		return line("token_usage_record", fmt.Sprintf(`{"response_id":"%s","usage":{"output_tokens":1}}`, id))
+	}
+	path := filepath.Join(dir, "a.jsonl")
+	os.WriteFile(path, []byte(line("session_meta", `{"cwd":"/w/start"}`)+usage("a")+line("turn_context", `{"model":"m","cwd":"/w/next"}`)+usage("b")), 0600)
+	if _, e = Collect(s, a); e != nil {
+		t.Fatal(e)
+	}
+	f, _ := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0600)
+	f.WriteString(usage("c")) // 이어 읽어도 마지막 폴더를 기억한다
+	f.Close()
+	if _, e = Collect(s, a); e != nil {
+		t.Fatal(e)
+	}
+	got := map[string]string{}
+	rows, _ := s.DB.Query(`SELECT event_key,cwd FROM usage`)
+	for rows.Next() {
+		var k, c string
+		rows.Scan(&k, &c)
+		got[k] = c
+	}
+	rows.Close()
+	if got["resp:a"] != "/w/start" || got["resp:b"] != "/w/next" || got["resp:c"] != "/w/next" {
+		t.Fatalf("%v", got)
+	}
+}
