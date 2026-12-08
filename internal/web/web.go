@@ -32,10 +32,12 @@ type Row struct {
 	Counts
 }
 type Usage struct {
-	Total Counts `json:"total"`
-	Rows  []Row  `json:"rows"`
+	SourceCounts map[string]Counts `json:"-"`
+	Total        Counts            `json:"total"`
+	Rows         []Row             `json:"rows"`
 }
 type Limit struct {
+	Minutes  int64   `json:"-"`
 	Source   string  `json:"source"`
 	Kind     string  `json:"kind"`
 	LimitID  string  `json:"limit_id"`
@@ -137,7 +139,7 @@ func Build(db *sql.DB, c config.Config, now time.Time) (Data, error) {
 		if a == nil {
 			a = &Account{Name: name, Limits: []Limit{}, Usage: map[string]*Usage{}, sources: map[string]bool{}}
 			for _, p := range d.Periods {
-				a.Usage[p.ID] = &Usage{Rows: []Row{}}
+				a.Usage[p.ID] = &Usage{Rows: []Row{}, SourceCounts: map[string]Counts{}}
 			}
 			accounts[name] = a
 		}
@@ -157,6 +159,7 @@ func Build(db *sql.DB, c config.Config, now time.Time) (Data, error) {
 			return d, err
 		}
 		l.Source = source
+		l.Minutes = mins
 		l.Kind = kind(mins)
 		a, _ := get(source, id)
 		a.Limits = append(a.Limits, l)
@@ -187,6 +190,9 @@ func Build(db *sql.DB, c config.Config, now time.Time) (Data, error) {
 			}
 			u := a.Usage[p.ID]
 			add(&u.Total, n)
+			bySource := u.SourceCounts[source]
+			add(&bySource, n)
+			u.SourceCounts[source] = bySource
 			found := false
 			for i := range u.Rows {
 				if u.Rows[i].Tool == tool && u.Rows[i].Model == model {
