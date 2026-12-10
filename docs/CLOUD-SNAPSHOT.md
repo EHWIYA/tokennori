@@ -8,8 +8,8 @@ NAS 수집기 → PostgreSQL 쓰기 전용 계정 → 최신 집계 1건 ← 보
 - 쓰기 계정은 `tokennori_io.put_snapshot` 실행만, 조회 계정은 테이블 읽기만 허용한다. 테이블과 권한은 `internal/cloud/postgres.go`와 `internal/cloud/write_role.sql`을 관리 계정에서 먼저 적용한다. 수집기 계정을 새로 만들 때는 `tokennori_writer` 권한을 받는 별도 로그인 계정으로 만든다.
 - Vercel 프로젝트는 하나다(`deploy/vercel`). 조회만 하고 쓰기 경로가 없다. **운영을 포함한 모든 배포 주소에 접근 보호**가 필요하며, 보호 여부를 검증하기 전에는 실제 데이터에 연결하지 않는다. 토큰노리 자체 로그인은 없다.
 - 업로드 사본은 `deploy/vercel/build.sh <폴더>`로 만든다. Go 래퍼가 함수 모듈 이름 `handler`를 요구해 사본에서만 모듈 이름과 내부 import 접두사를 바꾼다.
-- 배포는 GitHub Actions(`.github/workflows/deploy.yml`)가 `main` 병합 때 한다. 저장소 시크릿 `VERCEL_TOKEN`·`VERCEL_ORG_ID`·`VERCEL_PROJECT_ID`가 필요하다. 화면의 DB 주소는 Vercel 프로젝트의 Production 환경 변수 `TOKENNORI_DATABASE_URL`(조회 계정)로만 둔다.
-- 공개 데모는 `tokennori demo --static`이 만든 가짜 데이터 화면을 GitHub Pages에 올린다(`.github/workflows/pages.yml`). 기준 시각을 데이터 생성 시각으로 고정하고 새로 고침·알림·설치를 끈다.
+- 배포는 GitHub Actions(`.github/workflows/ci.yml`의 `vercel` 작업)가 `main` 병합 뒤 검사가 통과하면 한다. 저장소는 Vercel 프로젝트에 연결돼 있지만 Vercel 자체 빌드는 루트 `vercel.json`(`git.deploymentEnabled: false`)으로 끈다. 업로드 사본을 저장소 안(`_vercel/`)에 만들어 배포에 커밋 정보가 남는다. 저장소 시크릿 `VERCEL_TOKEN`·`VERCEL_ORG_ID`·`VERCEL_PROJECT_ID`가 필요하다. 화면의 DB 주소는 Vercel 프로젝트의 Production 환경 변수 `TOKENNORI_DATABASE_URL`(조회 계정)로만 둔다.
+- 공개 데모는 `tokennori demo --static`이 만든 가짜 데이터 화면을 GitHub Pages에 올린다(`ci.yml`의 `pages` 작업). 기준 시각을 데이터 생성 시각으로 고정하고 새로 고침·알림·설치를 끈다.
 
 ## 이전 1단계 집계 계약 (회귀 테스트로 유지)
 
