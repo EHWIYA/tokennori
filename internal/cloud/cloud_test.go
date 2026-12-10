@@ -15,6 +15,7 @@ import (
 	"github.com/EHWIYA/tokennori/internal/demo"
 	"github.com/EHWIYA/tokennori/internal/store"
 	"github.com/EHWIYA/tokennori/internal/web"
+	"github.com/lib/pq"
 )
 
 func TestProtectedSnapshotLifecycle(t *testing.T) {
@@ -130,5 +131,34 @@ func TestValidDatabaseURL(t *testing.T) {
 	}
 	if err := Publish(context.Background(), "postgresql://example.com/app", []byte(`{}`)); !errors.Is(err, ErrConfig) {
 		t.Fatalf("invalid URL must not connect: %v", err)
+	}
+}
+
+func TestPublishReportsReasonWithoutAddress(t *testing.T) {
+	now := time.Now()
+	local, err := store.Open(filepath.Join(t.TempDir(), "source.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer local.Close()
+	if err = demo.Seed(local, now); err != nil {
+		t.Fatal(err)
+	}
+	body, err := web.BuildCloud(local.DB, demo.Config(), now, strings.Repeat("p", 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	err = Publish(context.Background(), "postgresql://writer:fixture@127.0.0.1:1/app?sslmode=verify-full", body)
+	if !errors.Is(err, ErrPublish) || !strings.Contains(err.Error(), "(접속 실패)") || strings.Contains(err.Error(), "127.0.0.1") || strings.Contains(err.Error(), "fixture") {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if time.Since(start) < time.Second {
+		t.Fatal("connection failure must be retried once")
+	}
+	for err, want := range map[error]string{ErrInvalid: "집계 검증 실패", ErrConflict: "같은 시각의 다른 집계", context.DeadlineExceeded: "시간 초과", &pq.Error{Code: "57P01"}: "DB 오류 57P01"} {
+		if got := publishReason(err); got != want {
+			t.Errorf("%v: %q", err, got)
+		}
 	}
 }

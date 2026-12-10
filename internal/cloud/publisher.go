@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/EHWIYA/tokennori/internal/web"
-	_ "github.com/lib/pq"
+	"github.com/lib/pq"
 )
 
 // PublishTimeout bounds one save. It runs after local alerts, so a sleeping
@@ -48,22 +48,62 @@ func Save(ctx context.Context, s SnapshotStore, body []byte, now time.Time) erro
 	return s.Put(ctx, *d.LastCollect, canonical)
 }
 
-// Publish makes one bounded attempt with the write-only database role.
-// A later collector tick sends a new snapshot; an outage never queues private data on disk.
+// publishError keeps the fixed message and adds a reason without hosts or secrets.
+type publishError struct{ reason string }
+
+func (e publishError) Error() string   { return ErrPublish.Error() + " (" + e.reason + ")" }
+func (e publishError) Is(t error) bool { return t == ErrPublish }
+
+func publishReason(err error) string {
+	var pe *pq.Error
+	switch {
+	case errors.Is(err, ErrInvalid):
+		return "집계 검증 실패"
+	case errors.Is(err, ErrConflict):
+		return "같은 시각의 다른 집계"
+	case errors.Is(err, context.DeadlineExceeded):
+		return "시간 초과"
+	case errors.As(err, &pe):
+		return "DB 오류 " + string(pe.Code)
+	}
+	return "접속 실패"
+}
+
+// Publish saves with the write-only database role within PublishTimeout. A failed
+// connection is retried once (a sleeping free-tier database can refuse the first one);
+// identical retries are accepted by the store. A later collector tick sends a new
+// snapshot; an outage never queues private data on disk.
 func Publish(ctx context.Context, dsn string, body []byte) error {
 	if !ValidDatabaseURL(dsn) {
 		return ErrConfig
 	}
 	ctx, cancel := context.WithTimeout(ctx, PublishTimeout)
 	defer cancel()
+	var err error
+	for attempt := 0; attempt < 2; attempt++ {
+		if attempt > 0 {
+			select {
+			case <-ctx.Done():
+				return publishError{publishReason(ctx.Err())}
+			case <-time.After(time.Second):
+			}
+		}
+		if err = saveOnce(ctx, dsn, body); err == nil {
+			return nil
+		}
+		if errors.Is(err, ErrInvalid) || errors.Is(err, ErrConflict) || ctx.Err() != nil {
+			break
+		}
+	}
+	return publishError{publishReason(err)}
+}
+
+func saveOnce(ctx context.Context, dsn string, body []byte) error {
 	db, err := sql.Open("postgres", dsn)
 	if err != nil {
-		return ErrConfig
+		return err
 	}
 	defer db.Close()
 	db.SetMaxOpenConns(1)
-	if err := Save(ctx, PostgresWriter{DB: db}, body, time.Now()); err != nil {
-		return ErrPublish
-	}
-	return nil
+	return Save(ctx, PostgresWriter{DB: db}, body, time.Now())
 }
