@@ -10,6 +10,12 @@ mkdir -p "$out"
 cp "$root/go.mod" "$root/go.sum" "$out/"
 cp -R "$root/deploy/vercel/api" "$root/deploy/vercel/vercel.json" "$out/"
 cp -R "$root/internal" "$out/internal"
+# 정적 파일은 public/에서만 제공한다(소스 파일이 정적 주소로 열리지 않게, 아이콘은 함수 없이 바로).
+mkdir -p "$out/public"
+cp "$root/deploy/vercel/public/"* "$out/public/"
+for f in apple-touch-icon.png icon-192.png icon-512.png manifest.json badge.js; do
+  cp "$root/internal/web/assets/$f" "$out/public/$f"
+done
 find "$out" \( -name '*_test.go' -o -name '*.test.cjs' \) -delete
 sed -i "s#^module $module\$#module handler#" "$out/go.mod"
 grep -rl --include='*.go' "\"$module/" "$out" | xargs -r sed -i "s#\"$module/#\"handler/#g"
