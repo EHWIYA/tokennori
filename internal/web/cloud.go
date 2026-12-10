@@ -12,6 +12,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/EHWIYA/tokennori/internal/config"
 	"github.com/EHWIYA/tokennori/internal/store"
@@ -36,6 +38,8 @@ type CloudData struct {
 	Failures    []LookupFailure `json:"lookup_failures,omitempty"`
 	Advice      []Advice        `json:"advice"`
 	UrgentUntil []int64         `json:"urgent_until"`
+	// Named면 이름이 가명이 아니라 설정에 적은 실제 이름이다.
+	Named bool `json:"named,omitempty"`
 }
 
 type cloudAccount struct {
@@ -102,13 +106,19 @@ func BuildCloud(db *sql.DB, c config.Config, now time.Time, key string) ([]byte,
 	if err != nil {
 		return nil, errCloud
 	}
-	d := CloudData{Version: cloudVersion, GeneratedAt: local.GeneratedAt, Timezone: local.Timezone, LastCollect: local.LastCollect, Periods: local.Periods, Accounts: make([]cloudAccount, 0, len(local.Accounts)), Advice: []Advice{}, UrgentUntil: append([]int64{}, local.UrgentUntil...)}
-	account := func(s string) string { return pseudonym(key, "계정", s) }
+	d := CloudData{Version: cloudVersion, GeneratedAt: local.GeneratedAt, Timezone: local.Timezone, LastCollect: local.LastCollect, Periods: local.Periods, Accounts: make([]cloudAccount, 0, len(local.Accounts)), Advice: []Advice{}, UrgentUntil: append([]int64{}, local.UrgentUntil...), Named: c.CloudRealNames}
+	name := func(domain, s string) string {
+		if c.CloudRealNames {
+			return s
+		}
+		return pseudonym(key, domain, s)
+	}
+	account := func(s string) string { return name("계정", s) }
 	projects := func(src map[string]int64) map[string]int64 {
 		out := make(map[string]int64, len(src))
 		for p, v := range src {
 			if p != "알 수 없음" {
-				p = pseudonym(key, "프로젝트", p)
+				p = name("프로젝트", p)
 			}
 			out[p] += v
 		}
@@ -125,14 +135,14 @@ func BuildCloud(db *sql.DB, c config.Config, now time.Time, key string) ([]byte,
 		for id, u := range a.Usage {
 			v := &Usage{Estimate: u.Estimate, Total: u.Total, Rows: make([]Row, 0, len(u.Rows)), Buckets: u.Buckets, Previous: u.Previous, Hours: u.Hours, Projects: projects(u.Projects), PrevProjects: projects(u.PrevProjects)}
 			for _, r := range u.Rows {
-				v.Rows = append(v.Rows, Row{Tool: r.Tool, Model: pseudonym(key, "모델", r.Model), Counts: r.Counts})
+				v.Rows = append(v.Rows, Row{Tool: r.Tool, Model: name("모델", r.Model), Counts: r.Counts})
 			}
 			safe.Usage[id] = v
 		}
 		for _, l := range a.Limits {
 			id := l.LimitID
 			if id != "codex" && id != "claude" {
-				id = pseudonym(key, "한도", id)
+				id = name("한도", id)
 			}
 			safe.Limits = append(safe.Limits, cloudLimit{Closed: l.Closed, Source: cloudSource(l.Source), Kind: kind(l.Minutes), LimitID: id, Minutes: l.Minutes, Used: l.Used, Resets: l.Resets, Observed: l.Observed, Elapsed: l.Elapsed, Projected: l.Projected, Pace: l.Pace, History: l.History, PrevHistory: l.PrevHistory, Leftover: l.Leftover, DailyBudget: l.DailyBudget, TodayUsed: l.TodayUsed, Expiring: l.Expiring})
 		}
@@ -190,6 +200,22 @@ func alias(s, prefix string) bool {
 	rest, ok := strings.CutPrefix(s, prefix+" ")
 	return ok && cloudAlias.MatchString(rest)
 }
+
+// label은 가명 모드면 가명 형식만, 실명 모드면 짧은 일반 글자만 허용한다.
+func (d CloudData) label(s, prefix string) bool {
+	if !d.Named {
+		return alias(s, prefix)
+	}
+	if s == "" || len(s) > 200 || !utf8.ValidString(s) {
+		return false
+	}
+	for _, r := range s {
+		if unicode.IsControl(r) || r == '<' || r == '>' {
+			return false
+		}
+	}
+	return true
+}
 func allowedTool(s string) bool {
 	return s == "Codex" || s == "Claude Code" || s == "Hermes" || s == "기타 도구"
 }
@@ -206,7 +232,7 @@ func (d CloudData) valid() bool {
 	}
 	seen := map[string]bool{}
 	for _, a := range d.Accounts {
-		if !alias(a.Name, "계정") || seen[a.Name] || a.Limits == nil || len(a.Limits) > 32 || len(a.Usage) != 3 || (a.LimitsNote != "" && a.LimitsNote != disabledLookup) || (a.LimitsStatus != "" && a.LimitsStatus != failedLookup) {
+		if !d.label(a.Name, "계정") || seen[a.Name] || a.Limits == nil || len(a.Limits) > 32 || len(a.Usage) != 3 || (a.LimitsNote != "" && a.LimitsNote != disabledLookup) || (a.LimitsStatus != "" && a.LimitsStatus != failedLookup) {
 			return false
 		}
 		seen[a.Name] = true
@@ -216,7 +242,7 @@ func (d CloudData) valid() bool {
 				return false
 			}
 			for _, r := range u.Rows {
-				if !allowedTool(r.Tool) || !alias(r.Model, "모델") {
+				if !allowedTool(r.Tool) || !d.label(r.Model, "모델") {
 					return false
 				}
 			}
@@ -232,14 +258,14 @@ func (d CloudData) valid() bool {
 			}
 			for _, m := range []map[string]int64{u.Projects, u.PrevProjects} {
 				for p := range m {
-					if p != "알 수 없음" && !alias(p, "프로젝트") {
+					if p != "알 수 없음" && !d.label(p, "프로젝트") {
 						return false
 					}
 				}
 			}
 		}
 		for _, l := range a.Limits {
-			if l.Source != cloudSource(l.Source) || l.Kind != kind(l.Minutes) || l.Minutes < 0 || l.Minutes > 525600 || (l.LimitID != "codex" && l.LimitID != "claude" && !alias(l.LimitID, "한도")) || len(l.History) > 120 || len(l.PrevHistory) > 120 || len(l.Closed) > 16 {
+			if l.Source != cloudSource(l.Source) || l.Kind != kind(l.Minutes) || l.Minutes < 0 || l.Minutes > 525600 || (l.LimitID != "codex" && l.LimitID != "claude" && !d.label(l.LimitID, "한도")) || len(l.History) > 120 || len(l.PrevHistory) > 120 || len(l.Closed) > 16 {
 				return false
 			}
 			switch l.Pace {
@@ -267,7 +293,7 @@ func (d CloudData) valid() bool {
 		}
 	}
 	for _, f := range d.Failures {
-		if !alias(f.Account, "계정") || f.Source != cloudSource(f.Source) || (f.Message != pendingLookup && f.Message != failedLookup) {
+		if !d.label(f.Account, "계정") || f.Source != cloudSource(f.Source) || (f.Message != pendingLookup && f.Message != failedLookup) {
 			return false
 		}
 	}

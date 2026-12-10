@@ -40,6 +40,8 @@ type Config struct {
 	Hermes            []Account        `json:"hermes"`
 	OfficialLimits    *bool            `json:"official_limits"`
 	SkipAutoDiscovery bool             `json:"skip_auto_discovery"`
+	// CloudRealNames면 클라우드 화면에 계정·프로젝트·모델 이름을 가명 대신 그대로 보낸다.
+	CloudRealNames bool `json:"cloud_real_names,omitempty"`
 	// Projects는 여러 작업 폴더를 한 프로젝트 이름으로 묶는다. 예: {"샘플 프로젝트": ["~/examples/sample-web", "~/examples/sample-api"]}
 	Projects map[string][]string `json:"projects,omitempty"`
 	// Push를 켜면 한도 알림을 휴대폰 푸시로 보낸다(수신기·nginx 설정이 함께 필요, docs/DEPLOY.md).

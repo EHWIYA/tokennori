@@ -98,3 +98,39 @@ func TestCloudSnapshotParityAndPrivacy(t *testing.T) {
 		t.Fatal("accepted unknown field")
 	}
 }
+
+func TestCloudSnapshotRealNames(t *testing.T) {
+	now := time.Date(2026, 1, 15, 0, 0, 0, 0, time.UTC)
+	s, err := store.Open(filepath.Join(t.TempDir(), "demo.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if err = demo.Seed(s, now); err != nil {
+		t.Fatal(err)
+	}
+	c := demo.Config()
+	c.CloudRealNames = true
+	c.PushKey = "SYNTH_PUSH_PRIVATE"
+	body, err := BuildCloud(s.DB, c, now, strings.Repeat("a", 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(body, []byte(`"계정 B"`)) || !bytes.Contains(body, []byte("model-large")) || !bytes.Contains(body, []byte(`"named":true`)) {
+		t.Fatal("real names missing")
+	}
+	for _, forbidden := range []string{"SYNTH_", "/home/demo", "push_key"} {
+		if bytes.Contains(body, []byte(forbidden)) {
+			t.Errorf("forbidden marker: %q", forbidden)
+		}
+	}
+	if _, err := DecodeCloud(body); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := DecodeCloud(bytes.Replace(body, []byte(`"계정 B"`), []byte(`"계정 <b>"`), 1)); err == nil {
+		t.Fatal("accepted markup in a real name")
+	}
+	if _, err := DecodeCloud(bytes.Replace(body, []byte(`"named":true`), []byte(`"named":false`), 1)); err == nil {
+		t.Fatal("accepted real names without the named flag")
+	}
+}
