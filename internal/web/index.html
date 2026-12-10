@@ -279,7 +279,9 @@ if (demoMode) {
   note.textContent = '가짜 데이터로 만든 데모입니다. 실제 사용량이나 계정과 연결되지 않습니다.';
   document.querySelector('.top').after(note);
 }
-if (cloudMode) document.getElementById('project-help').textContent = '계정·프로젝트·모델은 원래 이름 대신 가명으로 표시해요. 막대 색은 어느 계정으로 썼는지예요.';
+const projectHelp = document.getElementById('project-help').textContent;
+const pseudonymHelp = '계정·프로젝트·모델은 원래 이름 대신 가명으로 표시해요. 막대 색은 어느 계정으로 썼는지예요.';
+if (cloudMode) document.getElementById('project-help').textContent = pseudonymHelp;
 let data, selected = '7d';
 try { selected = localStorage.getItem('period') || '7d' } catch (_) {}
 
@@ -918,7 +920,10 @@ async function refresh() {
     data = fresh;
     if (changed) render();
     else if (!cloudMode && !demoMode) globalThis.syncAppBadge?.(navigator, data.urgent_until);
-    if (cloudMode) document.documentElement.classList.add('cloud-ready');
+    if (cloudMode) {
+      document.getElementById('project-help').textContent = data.named ? projectHelp : pseudonymHelp;
+      document.documentElement.classList.add('cloud-ready');
+    }
     else if (!demoMode) pushInit().catch(() => {});
     document.getElementById('error').textContent = '';
   } catch (e) {
