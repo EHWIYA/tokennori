@@ -12,8 +12,9 @@ import (
 	_ "github.com/lib/pq"
 )
 
-// PublishTimeout bounds one save so a sleeping database never delays local alerts.
-const PublishTimeout = 5 * time.Second
+// PublishTimeout bounds one save. It runs after local alerts, so a sleeping
+// database (free-tier cold start) only delays the cloud copy.
+const PublishTimeout = 10 * time.Second
 
 var ErrConfig = errors.New("클라우드 전송 설정이 올바르지 않아요")
 var ErrPublish = errors.New("클라우드 스냅샷을 전송하지 못했어요")
