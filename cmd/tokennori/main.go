@@ -21,6 +21,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 	_ "time/tzdata"
 )
@@ -218,18 +219,14 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if sender != nil {
 		notify(s, *sender, data, c, now, stderr)
 	}
-	cloudURL := c.CloudSnapshotURL
-	if endpoint := os.Getenv("TOKENNORI_CLOUD_SNAPSHOT_URL"); endpoint != "" {
-		cloudURL = endpoint
-	}
-	if cloudURL != "" {
-		p := cloud.Publisher{URL: cloudURL, Token: cloudCredential("writer", "TOKENNORI_CLOUD_WRITE_TOKEN")}
+	// 클라우드 화면: 쓰기 전용 DB 계정으로 최신 집계 1건만 저장한다. 실패해도 로컬 수집·알림은 그대로다.
+	if dsn := cloudCredential("database", "TOKENNORI_CLOUD_DATABASE_URL"); dsn != "" {
 		key := cloudCredential("pseudonym", "TOKENNORI_CLOUD_PSEUDONYM_KEY")
-		if !p.Valid() || len(key) < 32 || key == p.Token {
+		if !cloud.ValidDatabaseURL(dsn) || len(key) < 32 || strings.Contains(dsn, key) {
 			fmt.Fprintln(stderr, cloud.ErrConfig)
 		} else if payload, err := web.BuildCloud(s.DB, c, now, key); err != nil {
 			fmt.Fprintln(stderr, err) // 고정 문구만 반환한다.
-		} else if err := p.Send(context.Background(), payload); err != nil {
+		} else if err := cloud.Publish(context.Background(), dsn, payload); err != nil {
 			fmt.Fprintln(stderr, err)
 		}
 	}

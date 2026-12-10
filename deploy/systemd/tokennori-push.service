@@ -1,0 +1,13 @@
+# 알림 구독·해제·시험 요청을 처리하고, 2분 동안 요청이 없으면 스스로 끝난다(상주하지 않음).
+[Unit]
+Description=Tokennori 알림 구독 수신기
+Requires=tokennori-push.socket
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/tokennori push-serve
+MemoryMax=64M
+MemoryHigh=48M
+Nice=10
+NoNewPrivileges=yes
+PrivateTmp=yes

@@ -1,0 +1,47 @@
+# main에 반영된 화면 코드를 하나뿐인 Vercel 프로젝트(보호된 운영 화면)에 배포한다.
+# 비밀값은 저장소 시크릿에만 있고 로그에 출력하지 않는다. 포크 PR에서는 실행되지 않는다.
+name: Deploy viewer
+on:
+  push:
+    branches: [main]
+    paths: [internal/**, deploy/vercel/**, go.mod, go.sum, .github/workflows/deploy.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: vercel-production
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.repository == 'EHWIYA/tokennori'
+    runs-on: ubuntu-latest
+    env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+    steps:
+      - name: 시크릿 확인
+        id: secrets
+        run: |
+          if [ -n "$VERCEL_TOKEN" ] && [ -n "$VERCEL_ORG_ID" ] && [ -n "$VERCEL_PROJECT_ID" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Vercel 시크릿이 없어 배포를 건너뜁니다."
+          fi
+      - uses: actions/checkout@v4
+        if: steps.secrets.outputs.ready == 'true'
+      - uses: actions/setup-go@v5
+        if: steps.secrets.outputs.ready == 'true'
+        with:
+          go-version-file: go.mod
+      - if: steps.secrets.outputs.ready == 'true'
+        run: go test ./internal/cloud/ ./internal/web/
+      - name: 업로드 사본 만들기
+        if: steps.secrets.outputs.ready == 'true'
+        run: deploy/vercel/build.sh "$RUNNER_TEMP/vercel"
+      - name: 배포
+        if: steps.secrets.outputs.ready == 'true'
+        working-directory: ${{ runner.temp }}/vercel
+        run: |
+          npx --yes vercel@68 deploy --prod --yes --token "$VERCEL_TOKEN" > "$RUNNER_TEMP/url"
+          echo "배포 완료(보호된 주소라 익명으로는 열리지 않음)"

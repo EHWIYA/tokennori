@@ -28,7 +28,6 @@ type Config struct {
 	Prices            map[string]Price `json:"prices,omitempty"`
 	QuietHours        string           `json:"quiet_hours,omitempty"`
 	WebDir            string           `json:"web_dir"`
-	CloudSnapshotURL  string           `json:"cloud_snapshot_url,omitempty"`
 	Timezone          string           `json:"timezone"`
 	Codex             []Account        `json:"codex"`
 	Claude            []Account        `json:"claude"`

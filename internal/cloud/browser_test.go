@@ -44,23 +44,23 @@ func TestCloudBrowser(t *testing.T) {
 	}
 	defer dst.Close()
 	var forbidden atomic.Int32
-	h := Handler{Store: dst, WriterToken: strings.Repeat("w", 32), AllowViewer: func(r *http.Request) bool { return r.Header.Get("X-Disable-Viewer") == "" }}
-	req := httptest.NewRequest("POST", WritePath, bytes.NewReader(body))
-	req.Header.Set("Authorization", "Bearer "+h.WriterToken)
-	req.Header.Set("Content-Type", "application/json")
-	rr := httptest.NewRecorder()
-	h.ServeHTTP(rr, req)
-	if rr.Code != 204 {
-		t.Fatalf("seed: %d", rr.Code)
+	h := Handler{Store: dst, AllowViewer: func(r *http.Request) bool { return r.Header.Get("X-Disable-Viewer") == "" }}
+	if err := Save(context.Background(), dst, body, now); err != nil {
+		t.Fatalf("seed: %v", err)
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case "/__frame":
+			// 헤드리스 창은 500px보다 좁아지지 않아 390px 틀 안에서 화면을 연다.
+			_, _ = w.Write([]byte(`<!doctype html><body style="margin:0"><iframe src="/" style="width:390px;height:844px;border:0"></iframe><script>addEventListener("message",e=>{document.documentElement.dataset.testResult=String(e.data)})</script>`))
 		case "/":
 			rec := httptest.NewRecorder()
 			h.ServeHTTP(rec, r)
 			for k, v := range rec.Header() {
 				w.Header()[k] = v
 			}
+			// 시험 틀 안에서만 열 수 있게 같은 출처 포함을 허용한다(운영 응답은 그대로).
+			w.Header().Set("Content-Security-Policy", strings.Replace(rec.Header().Get("Content-Security-Policy"), "frame-ancestors 'none'", "frame-ancestors 'self'", 1))
 			_, _ = w.Write(rec.Body.Bytes())
 			_, _ = w.Write([]byte(browserAssertions))
 		default:
@@ -73,7 +73,7 @@ func TestCloudBrowser(t *testing.T) {
 	defer server.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, browser, "--headless", "--no-sandbox", "--disable-gpu", "--disable-background-networking", "--disable-component-update", "--disable-sync", "--no-first-run", "--no-proxy-server", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1", "--window-size=390,844", "--user-data-dir="+filepath.Join(dir, "chromium"), "--virtual-time-budget=5000", "--dump-dom", server.URL)
+	cmd := exec.CommandContext(ctx, browser, "--headless", "--no-sandbox", "--disable-gpu", "--disable-background-networking", "--disable-component-update", "--disable-sync", "--no-first-run", "--no-proxy-server", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1", "--window-size=800,900", "--user-data-dir="+filepath.Join(dir, "chromium"), "--virtual-time-budget=5000", "--dump-dom", server.URL+"/__frame")
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
@@ -92,6 +92,7 @@ func TestCloudBrowser(t *testing.T) {
 const browserAssertions = `<script>
 (async () => {
  const root = document.documentElement;
+ const report = v => { root.dataset.testResult = v; if (parent !== window) parent.postMessage(v, '*'); };
  try {
    for (let i=0;i<100 && !root.classList.contains('cloud-ready');i++) await new Promise(r=>setTimeout(r,20));
    const check=(v, msg)=>{if(!v) throw new Error(msg)};
@@ -102,13 +103,17 @@ const browserAssertions = `<script>
      check(document.querySelector('#periods [aria-pressed=true]').textContent===btn.textContent, 'selected');
      for (const id of ['stats','trend','trends','accounts','projects','heat']) check(document.getElementById(id).childElementCount>0, id);
      check(!document.getElementById('error').textContent, 'dashboard error');
+     await new Promise(r=>requestAnimationFrame(()=>r()));
+     const over = [...document.querySelectorAll('body *')].filter(el=>el.getBoundingClientRect().right > innerWidth + 0.5 && getComputedStyle(el).position!=='fixed').map(el=>(el.id||el.className||el.tagName)+':'+Math.round(el.getBoundingClientRect().right)).slice(0,6);
+     check(root.scrollWidth <= innerWidth, 'overflow '+btn.textContent+' '+root.scrollWidth+'/'+innerWidth+' '+over.join(','));
    }
    check(document.getElementById('pushw').classList.contains('hidden'), 'push');
    const nativeFetch = window.fetch;
    window.fetch = (url, opts) => nativeFetch(url, {...opts, headers:{'X-Disable-Viewer':'true'}});
    await refresh();
    check(!root.classList.contains('cloud-ready') && !document.getElementById('accounts').childElementCount, 'revocation');
-   root.dataset.testResult='ok';
- } catch(e) { root.dataset.testResult=e.message }
+   check(innerWidth === 390, 'viewport '+innerWidth);
+   report('ok');
+ } catch(e) { report(e.message) }
 })();
 </script>`

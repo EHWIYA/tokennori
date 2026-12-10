@@ -1,13 +1,15 @@
 # 클라우드 대시보드
 
-NAS 수집기 → 쓰기 전용 API → PostgreSQL 최신 집계 → 보호된 조회 화면
+NAS 수집기 → PostgreSQL 쓰기 전용 계정 → 최신 집계 1건 ← 보호된 Vercel 조회 화면(프로젝트 1개)
 
-- 수집기는 `TOKENNORI_CLOUD_SNAPSHOT_URL` 또는 `cloud_snapshot_url`에 HTTPS `/api/snapshot`을 지정할 때만 전송한다. systemd는 `LoadCredential`로 `writer`와 `pseudonym`을 전달한다. systemd 밖에서는 `TOKENNORI_CLOUD_WRITE_TOKEN`과 `TOKENNORI_CLOUD_PSEUDONYM_KEY`를 사용한다.
-- 계정·프로젝트·모델은 가명으로 전송한다. 원본 로그와 경로, 로그인 정보, 푸시 키는 전송하지 않는다. 로컬 수집과 푸시가 먼저 실행되고, 클라우드 전송은 최대 5초 동안 한 번 시도한다. 실패하면 다음 수집 때 다시 갱신한다.
-- `deploy/vercel/viewer`와 `deploy/vercel/receiver`는 별도 프로젝트의 어댑터다. 빌드 사본마다 루트의 `internal/`, `go.mod`, `go.sum`과 해당 어댑터의 `api/`, `vercel.json`을 둔다. Go 래퍼가 모듈 이름 `handler`를 요구하면 빌드 사본에서 모듈 이름과 내부 import 접두사를 함께 변경한다.
-- 조회 프로젝트는 **운영을 포함한 모든 배포 주소에 접근 보호**가 필요하다. 보호 여부를 검증하기 전에는 실제 데이터에 연결하지 않는다. 토큰노리 자체 로그인은 없다.
-- 각 프로젝트는 별도 권한의 `TOKENNORI_DATABASE_URL`을 받는다. 조회는 테이블 읽기만, 수신은 저장 함수 실행만 허용한다. 수신에만 `TOKENNORI_CLOUD_WRITE_TOKEN`을 설정한다. 테이블과 권한은 `internal/cloud/postgres.go`와 `internal/cloud/write_role.sql`을 참고해 관리 계정에서 먼저 적용한다.
-- GitHub CI는 코드 검사만 수행한다. 실제 연결 전에는 합성 데이터로 익명 차단, 재전송·역순 처리와 읽기·쓰기 권한 분리를 확인한다.
+- 수집기는 DB 주소가 있을 때만 전송한다. systemd는 `LoadCredential`로 `database`(쓰기 전용 계정의 PostgreSQL 주소)와 `pseudonym`(가명 키)을 전달한다. systemd 밖에서는 `TOKENNORI_CLOUD_DATABASE_URL`과 `TOKENNORI_CLOUD_PSEUDONYM_KEY`를 사용한다. 주소는 `sslmode=verify-full`(서버 인증서 검증)이어야 하고 아니면 접속하지 않는다.
+- 계정·프로젝트·모델은 가명으로 전송한다. 원본 로그와 경로, 로그인 정보, 푸시 키는 전송하지 않는다. 로컬 수집과 푸시가 먼저 실행되고, 클라우드 저장은 최대 5초 동안 한 번 시도한다. 실패하면 다음 수집 때 다시 갱신한다.
+- 수집기는 저장 전에 집계를 검증하고 허용된 항목만 다시 만들어 저장한다(`cloud.Save`). 같은 시각·같은 내용의 재전송은 받아들이고, 늦게 도착한 과거 집계와 같은 시각의 다른 내용은 DB 함수가 거부한다.
+- 쓰기 계정은 `tokennori_io.put_snapshot` 실행만, 조회 계정은 테이블 읽기만 허용한다. 테이블과 권한은 `internal/cloud/postgres.go`와 `internal/cloud/write_role.sql`을 관리 계정에서 먼저 적용한다. 수집기 계정을 새로 만들 때는 `tokennori_writer` 권한을 받는 별도 로그인 계정으로 만든다.
+- Vercel 프로젝트는 하나다(`deploy/vercel`). 조회만 하고 쓰기 경로가 없다. **운영을 포함한 모든 배포 주소에 접근 보호**가 필요하며, 보호 여부를 검증하기 전에는 실제 데이터에 연결하지 않는다. 토큰노리 자체 로그인은 없다.
+- 업로드 사본은 `deploy/vercel/build.sh <폴더>`로 만든다. Go 래퍼가 함수 모듈 이름 `handler`를 요구해 사본에서만 모듈 이름과 내부 import 접두사를 바꾼다.
+- 배포는 GitHub Actions(`.github/workflows/deploy.yml`)가 `main` 병합 때 한다. 저장소 시크릿 `VERCEL_TOKEN`·`VERCEL_ORG_ID`·`VERCEL_PROJECT_ID`가 필요하다. 화면의 DB 주소는 Vercel 프로젝트의 Production 환경 변수 `TOKENNORI_DATABASE_URL`(조회 계정)로만 둔다.
+- 공개 데모는 `tokennori demo --static`이 만든 가짜 데이터 화면을 GitHub Pages에 올린다(`.github/workflows/pages.yml`). 기준 시각을 데이터 생성 시각으로 고정하고 새로 고침·알림·설치를 끈다.
 
 ## 이전 1단계 집계 계약 (회귀 테스트로 유지)
 

@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Vercel 업로드용 사본을 만든다. Go 래퍼는 함수 모듈 이름을 handler로 요구하므로
+# 사본에서만 모듈 이름과 내부 import 접두사를 바꾼다. 원본 저장소는 그대로 둔다.
+set -euo pipefail
+out=${1:?usage: deploy/vercel/build.sh <out-dir>}
+root=$(cd "$(dirname "$0")/../.." && pwd)
+module=github.com/EHWIYA/tokennori
+rm -rf "$out"
+mkdir -p "$out"
+cp "$root/go.mod" "$root/go.sum" "$out/"
+cp -R "$root/deploy/vercel/api" "$root/deploy/vercel/vercel.json" "$out/"
+cp -R "$root/internal" "$out/internal"
+find "$out" \( -name '*_test.go' -o -name '*.test.cjs' \) -delete
+sed -i "s#^module $module\$#module handler#" "$out/go.mod"
+grep -rl --include='*.go' "\"$module/" "$out" | xargs -r sed -i "s#\"$module/#\"handler/#g"
+if grep -rq --include='*.go' "$module" "$out"; then
+  echo "모듈 경로가 남았어요" >&2
+  exit 1
+fi
+echo "$out"

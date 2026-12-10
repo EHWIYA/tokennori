@@ -1,63 +1,67 @@
 package cloud
 
 import (
-	"bytes"
 	"context"
+	"database/sql"
+	"encoding/json"
 	"errors"
-	"net/http"
 	"net/url"
-	"regexp"
 	"time"
 
 	"github.com/EHWIYA/tokennori/internal/web"
+	_ "github.com/lib/pq"
 )
 
-// Allow a cold hosted function to connect to its database without delaying local alerts.
+// PublishTimeout bounds one save so a sleeping database never delays local alerts.
 const PublishTimeout = 5 * time.Second
-
-var tokenFormat = regexp.MustCompile(`^[A-Za-z0-9_-]{32,256}$`)
-
-func validToken(v string) bool { return tokenFormat.MatchString(v) }
 
 var ErrConfig = errors.New("클라우드 전송 설정이 올바르지 않아요")
 var ErrPublish = errors.New("클라우드 스냅샷을 전송하지 못했어요")
+var ErrInvalid = errors.New("snapshot invalid")
 
-type Publisher struct {
-	URL, Token string
-	client     *http.Client
-}
-
-func (p Publisher) Valid() bool {
-	u, e := url.Parse(p.URL)
-	return e == nil && u.Scheme == "https" && u.Hostname() != "" && u.User == nil && u.Path == WritePath && u.RawPath == "" && !u.ForceQuery && u.RawQuery == "" && u.Fragment == "" && validToken(p.Token)
-}
-
-// Send makes one bounded attempt. A later collector tick sends a new snapshot;
-// an outage never queues private data on disk or delays NAS alerts.
-func (p Publisher) Send(ctx context.Context, body []byte) error {
-	if !p.Valid() {
-		return ErrConfig
+// ValidDatabaseURL accepts only a PostgreSQL URL that verifies the server certificate.
+func ValidDatabaseURL(dsn string) bool {
+	u, err := url.Parse(dsn)
+	if err != nil || (u.Scheme != "postgres" && u.Scheme != "postgresql") || u.Hostname() == "" || u.User == nil || u.User.Username() == "" || u.Fragment != "" {
+		return false
 	}
+	_, hasPassword := u.User.Password()
+	return hasPassword && u.Query().Get("sslmode") == "verify-full"
+}
+
+// Save validates a snapshot, re-encodes only the allowed fields and stores it.
+// Older or conflicting observations are rejected by the store.
+func Save(ctx context.Context, s SnapshotStore, body []byte, now time.Time) error {
 	if len(body) == 0 || len(body) > web.MaxCloudBytes {
-		return ErrPublish
+		return ErrInvalid
 	}
-	req, e := http.NewRequestWithContext(ctx, http.MethodPost, p.URL, bytes.NewReader(body))
-	if e != nil {
+	d, err := web.DecodeCloud(body)
+	if err != nil || d.LastCollect == nil || d.GeneratedAt > now.Add(time.Minute).Unix() {
+		return ErrInvalid
+	}
+	// Never persist untrusted bytes as-is.
+	canonical, err := json.Marshal(d)
+	if err != nil || len(canonical) > web.MaxCloudBytes {
+		return ErrInvalid
+	}
+	return s.Put(ctx, *d.LastCollect, canonical)
+}
+
+// Publish makes one bounded attempt with the write-only database role.
+// A later collector tick sends a new snapshot; an outage never queues private data on disk.
+func Publish(ctx context.Context, dsn string, body []byte) error {
+	if !ValidDatabaseURL(dsn) {
 		return ErrConfig
 	}
-	req.GetBody = nil // No transport replay of the POST body.
-	req.Header.Set("Authorization", "Bearer "+p.Token)
-	req.Header.Set("Content-Type", "application/json")
-	client := http.Client{Transport: &http.Transport{DisableKeepAlives: true}, Timeout: PublishTimeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	if p.client != nil {
-		client.Transport = p.client.Transport
+	ctx, cancel := context.WithTimeout(ctx, PublishTimeout)
+	defer cancel()
+	db, err := sql.Open("postgres", dsn)
+	if err != nil {
+		return ErrConfig
 	}
-	r, e := client.Do(req)
-	if e != nil {
-		return ErrPublish
-	}
-	r.Body.Close()
-	if r.StatusCode != http.StatusNoContent {
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	if err := Save(ctx, PostgresWriter{DB: db}, body, time.Now()); err != nil {
 		return ErrPublish
 	}
 	return nil

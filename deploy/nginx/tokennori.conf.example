@@ -15,6 +15,9 @@ server {
 
     root /var/www/tokennori;
     index index.html;
+    # data.json·스크립트도 압축한다(html은 기본으로 압축됨). data.json 약 21KB → 4KB.
+    gzip_types application/json application/javascript application/manifest+json;
+    gzip_vary on;
     add_header X-Robots-Tag "noindex, nofollow" always;
     add_header X-Content-Type-Options nosniff always;
     add_header Referrer-Policy no-referrer always;
@@ -28,13 +31,29 @@ server {
         try_files $uri $uri/ =404;
     }
 
+    # 휴대폰 알림 구독(설정 "push": true일 때). 요청이 올 때만 systemd가 수신기를 켠다.
+    location /push/ {
+        allow 100.64.0.0/10;
+        allow 127.0.0.1;
+        allow ::1;
+        allow 192.168.0.0/24;
+        deny all;
+        limit_except POST { deny all; }
+        client_max_body_size 8k;
+        proxy_pass http://127.0.0.1:48720;
+        proxy_set_header Host $host;
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 30s;
+    }
+
     location = /data.json {
         allow 100.64.0.0/10;
         allow 127.0.0.1;
         allow ::1;
         allow 192.168.0.0/24;
         deny all;
-        add_header Cache-Control "no-store" always;
+        # 매번 서버에 확인하되, 바뀌지 않았으면 304로 본문 없이 답한다.
+        add_header Cache-Control "no-cache" always;
         add_header X-Robots-Tag "noindex, nofollow" always;
         add_header X-Content-Type-Options nosniff always;
     }

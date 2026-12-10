@@ -1,0 +1,39 @@
+# 가짜 데이터 데모를 GitHub Pages에 올린다. 실제 사용량·계정과 연결되지 않는다.
+name: Demo pages
+on:
+  push:
+    branches: [main]
+    paths: [internal/**, cmd/**, go.mod, go.sum, .github/workflows/pages.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: 데모 만들기
+        run: |
+          go run ./cmd/tokennori demo --static --web-dir _site > /dev/null
+          ! grep -q push_key _site/data.json
+          test ! -e _site/sw.js
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

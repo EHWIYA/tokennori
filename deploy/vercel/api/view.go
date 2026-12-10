@@ -11,7 +11,8 @@ import (
 	_ "github.com/lib/pq"
 )
 
-// This project must stay behind Vercel All Deployments protection.
+// The only Vercel project. It must stay behind Vercel All Deployments protection.
+// It only reads; the NAS collector writes to the database with a separate write-only role.
 func Handler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "private, no-store")
 	dsn := os.Getenv("TOKENNORI_DATABASE_URL")
