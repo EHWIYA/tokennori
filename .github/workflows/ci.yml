@@ -1,9 +1,24 @@
-# Forgejo 실행기는 .forgejo/workflows만 사용하므로 이 파일을 실행하지 않는다.
+# 검사(CI)와 배포(CD)를 한 흐름으로 묶는다.
+# - PR: 검사만 한다(필수 검사 이름 `test`). 같은 PR에 새 커밋이 오면 이전 실행을 취소한다.
+# - main: 검사가 통과한 뒤에만, 바뀐 부분에 해당하는 배포(Vercel 화면·데모 Pages)를 병렬로 실행한다.
+# 비밀값은 저장소 시크릿에만 있고 로그에 출력하지 않는다. 포크 PR에는 시크릿이 전달되지 않는다.
 name: CI
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   test:
     runs-on: ubuntu-latest
+    outputs:
+      viewer: ${{ steps.changes.outputs.viewer }}
+      demo: ${{ steps.changes.outputs.demo }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -19,3 +34,71 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_CONFIG: .gitleaks.toml
+      - name: 배포 대상 판단
+        id: changes
+        if: github.event_name != 'pull_request'
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          # 수동 실행이나 비교할 이전 커밋이 없으면 둘 다 배포한다.
+          if [ "$GITHUB_EVENT_NAME" != push ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            echo "viewer=true" >> "$GITHUB_OUTPUT"; echo "demo=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          files=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
+          grep -qE '^(internal/|deploy/vercel/|go\.(mod|sum)$|\.github/workflows/ci\.yml$)' <<<"$files" && echo "viewer=true" >> "$GITHUB_OUTPUT"
+          grep -qE '^(internal/|cmd/|go\.(mod|sum)$|\.github/workflows/ci\.yml$)' <<<"$files" && echo "demo=true" >> "$GITHUB_OUTPUT"
+          exit 0
+
+  vercel:
+    needs: test
+    if: github.event_name != 'pull_request' && needs.test.outputs.viewer == 'true' && github.repository == 'EHWIYA/tokennori'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: vercel-production
+      cancel-in-progress: false
+    env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+      - name: 업로드 사본 만들기
+        # 저장소 안에 만들어 Vercel이 커밋 정보를 함께 기록하게 한다.
+        run: deploy/vercel/build.sh "$GITHUB_WORKSPACE/_vercel"
+      - name: 운영 배포
+        working-directory: _vercel
+        run: |
+          test -n "$VERCEL_TOKEN" || { echo "::error::VERCEL_TOKEN 시크릿이 없습니다."; exit 1; }
+          npx --yes vercel@68 deploy --prod --yes --token "$VERCEL_TOKEN" > "$RUNNER_TEMP/url"
+          echo "배포 완료(보호된 주소라 익명으로는 열리지 않음)"
+
+  pages:
+    needs: test
+    if: github.event_name != 'pull_request' && needs.test.outputs.demo == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: 가짜 데이터 데모 만들기
+        run: |
+          go run ./cmd/tokennori demo --static --web-dir _site > /dev/null
+          ! grep -q push_key _site/data.json
+          test ! -e _site/sw.js
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

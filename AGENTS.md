@@ -6,7 +6,7 @@
 
 - 작업 하나 = Issue 하나 = 브랜치 하나 = PR 하나. `main`에는 PR로만 반영한다.
 - 필수 검사 `test`(gofmt·vet·`go test ./...`·gitleaks)가 통과해야 병합한다.
-- `main` 병합 뒤 Actions가 Vercel 화면(`deploy.yml`)과 데모(`pages.yml`)를 배포한다. 배포 결과는 실제 주소에서 따로 확인한다.
+- 검사와 배포는 `ci.yml` 하나다. PR은 검사만, `main`은 검사 통과 뒤 바뀐 부분에 맞춰 Vercel 화면(`vercel`)과 데모(`pages`)를 병렬 배포한다. 배포 결과는 실제 주소에서 따로 확인한다.
 
 ## 데이터와 비밀값
 
