@@ -20,16 +20,28 @@ jobs:
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
     steps:
+      - name: 시크릿 확인
+        id: secrets
+        run: |
+          if [ -n "$VERCEL_TOKEN" ] && [ -n "$VERCEL_ORG_ID" ] && [ -n "$VERCEL_PROJECT_ID" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Vercel 시크릿이 없어 배포를 건너뜁니다."
+          fi
       - uses: actions/checkout@v4
+        if: steps.secrets.outputs.ready == 'true'
       - uses: actions/setup-go@v5
+        if: steps.secrets.outputs.ready == 'true'
         with:
           go-version-file: go.mod
-      - run: go test ./internal/cloud/ ./internal/web/
+      - if: steps.secrets.outputs.ready == 'true'
+        run: go test ./internal/cloud/ ./internal/web/
       - name: 업로드 사본 만들기
+        if: steps.secrets.outputs.ready == 'true'
         run: deploy/vercel/build.sh "$RUNNER_TEMP/vercel"
       - name: 배포
+        if: steps.secrets.outputs.ready == 'true'
         working-directory: ${{ runner.temp }}/vercel
         run: |
-          test -n "$VERCEL_TOKEN" && test -n "$VERCEL_ORG_ID" && test -n "$VERCEL_PROJECT_ID"
           npx --yes vercel@68 deploy --prod --yes --token "$VERCEL_TOKEN" > "$RUNNER_TEMP/url"
           echo "배포 완료(보호된 주소라 익명으로는 열리지 않음)"
