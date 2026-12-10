@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 )
@@ -18,6 +19,8 @@ type Account struct {
 	// StoreID는 기록을 묶는 계정 키다. 비우면 홈 폴더 이름을 쓴다.
 	// 홈 폴더를 옮겨도 예전 키를 적어 두면 기록이 이어지고 중복 집계되지 않는다.
 	StoreID string `json:"id,omitempty"`
+	// Hidden이면 수집하지 않고 화면·상태·요약에서도 뺀다. 쌓인 기록은 지우지 않는다.
+	Hidden bool `json:"hidden,omitempty"`
 }
 
 // Price는 100만 토큰당 USD다. nil은 미설정이고 명시한 0은 무료다.
@@ -45,6 +48,36 @@ type Config struct {
 	Home string `json:"-"`
 	// PushKey는 실행 중에 채우는 알림 공개 키다(화면이 구독할 때 쓴다).
 	PushKey string `json:"-"`
+	hidden  map[string]bool
+}
+
+// Hidden은 숨긴 계정의 기록인지 알려 준다. Hermes는 "프로필:제공사" 키의 프로필로 판단한다.
+func (c Config) Hidden(source, id string) bool {
+	if source == "hermes" {
+		id, _, _ = strings.Cut(id, ":")
+	}
+	return c.hidden[source+"\x00"+id]
+}
+
+// HiddenFilter는 숨긴 계정을 빼는 SQL 조건(앞에 AND 포함)과 인자를 돌려준다.
+func (c Config) HiddenFilter() (string, []any) {
+	var parts []string
+	var args []any
+	for k := range c.hidden {
+		source, id, _ := strings.Cut(k, "\x00")
+		if source == "hermes" {
+			parts = append(parts, "(source=? AND (account=? OR account LIKE ?))")
+			args = append(args, source, id, id+":%")
+		} else {
+			parts = append(parts, "(source=? AND account=?)")
+			args = append(args, source, id)
+		}
+	}
+	if len(parts) == 0 {
+		return "", nil
+	}
+	sort.Strings(parts)
+	return " AND NOT (" + strings.Join(parts, " OR ") + ")", args
 }
 
 func DefaultPath(home, env, fallback string) string {
@@ -78,6 +111,8 @@ func Load(path, home string) (Config, error) {
 	seen := map[string]bool{}
 	accounts := []Account{}
 	hermesAccounts := false
+	c.hidden = map[string]bool{}
+	source := "codex"
 	add := func(a Account) {
 		if a.Home == "~" {
 			a.Home = home
@@ -101,6 +136,10 @@ func Load(path, home string) (Config, error) {
 		}
 		if hermesAccounts && a.ID == ".hermes" {
 			a.ID = "default"
+		}
+		if a.Hidden {
+			c.hidden[source+"\x00"+a.ID] = true
+			return
 		}
 		if a.Name == "" {
 			a.Name = a.ID
@@ -127,6 +166,7 @@ func Load(path, home string) (Config, error) {
 	c.Codex = accounts
 	seen = map[string]bool{}
 	accounts = nil
+	source = "claude"
 	for _, a := range configuredClaude {
 		add(a)
 	}
@@ -148,6 +188,7 @@ func Load(path, home string) (Config, error) {
 	seen = map[string]bool{}
 	accounts = nil
 	hermesAccounts = true
+	source = "hermes"
 	for _, a := range configuredHermes {
 		add(a)
 	}
