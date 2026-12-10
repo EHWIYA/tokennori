@@ -224,7 +224,7 @@ func writeStatus(tx *sql.Tx, out io.Writer, c config.Config, now time.Time, raw 
 			OK      bool   `json:"ok"`
 			Message string `json:"message"`
 		}
-		if len(parts) == 3 && json.Unmarshal([]byte(value), &status) == nil && !status.OK && status.Message != "" {
+		if len(parts) == 3 && !c.Hidden(parts[1], parts[2]) && json.Unmarshal([]byte(value), &status) == nil && !status.OK && status.Message != "" {
 			name, _ := c.Label(parts[1], parts[2])
 			fmt.Fprintf(out, "%s: 공식 값 확인 불가: %s — 마지막으로 받은 값을 보여 줘요\n", name, status.Message)
 		}
