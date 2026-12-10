@@ -16,6 +16,9 @@ cp "$root/deploy/vercel/public/"* "$out/public/"
 for f in apple-touch-icon.png icon-192.png icon-512.png manifest.json badge.js; do
   cp "$root/internal/web/assets/$f" "$out/public/$f"
 done
+# 화면도 정적 파일이다(데이터만 /api/dashboard 함수). Vercel이 사이트 아이콘·미리보기를 찾을 수 있다.
+sed 's#<html lang="ko">#<html lang="ko" data-cloud>#' "$root/internal/web/index.html" > "$out/public/index.html"
+grep -q '<html lang="ko" data-cloud>' "$out/public/index.html" || { echo "클라우드 화면 표시를 넣지 못했어요" >&2; exit 1; }
 find "$out" \( -name '*_test.go' -o -name '*.test.cjs' \) -delete
 sed -i "s#^module $module\$#module handler#" "$out/go.mod"
 grep -rl --include='*.go' "\"$module/" "$out" | xargs -r sed -i "s#\"$module/#\"handler/#g"
