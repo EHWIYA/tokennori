@@ -55,6 +55,29 @@ func TestMovedHomeKeepsStoreID(t *testing.T) {
 	}
 }
 
+func TestHiddenAccount(t *testing.T) {
+	h := t.TempDir()
+	for _, n := range []string{".codex/sessions", ".claude-x/projects", ".hermes/profiles/p1"} {
+		if e := os.MkdirAll(filepath.Join(h, n), 0700); e != nil {
+			t.Fatal(e)
+		}
+	}
+	os.WriteFile(filepath.Join(h, ".hermes/profiles/p1/state.db"), nil, 0600)
+	p := filepath.Join(h, "config.json")
+	os.WriteFile(p, []byte(`{"claude":[{"home":"~/.claude-x","hidden":true}],"hermes":[{"home":"~/.hermes/profiles/p1","hidden":true}]}`), 0600)
+	c, e := Load(p, h)
+	if e != nil || len(c.Claude) != 0 || len(c.Hermes) != 0 || len(c.Codex) != 1 {
+		t.Fatalf("hidden accounts must not be collected or rediscovered: %+v %v", c, e)
+	}
+	if !c.Hidden("claude", ".claude-x") || !c.Hidden("hermes", "p1:anthropic") || c.Hidden("codex", ".codex") {
+		t.Fatal("hidden lookup")
+	}
+	where, args := c.HiddenFilter()
+	if where != " AND NOT ((source=? AND (account=? OR account LIKE ?)) OR (source=? AND account=?))" || len(args) != 5 {
+		t.Fatalf("filter: %q %v", where, args)
+	}
+}
+
 func TestLabelTool(t *testing.T) {
 	c := Config{Codex: []Account{{ID: "c", Name: "계정 A"}}}
 	for _, tc := range []struct{ source, id, name, tool string }{

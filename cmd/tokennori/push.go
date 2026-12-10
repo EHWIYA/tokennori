@@ -174,7 +174,7 @@ func deliverAlerts(s *store.Store, sender messageSender, d web.Data, c config.Co
 			}
 			if !sent {
 				if weekly.Tag == "" {
-					weekly, err = weeklyMessage(s.DB, d, week, now)
+					weekly, err = weeklyMessage(s.DB, d, c, week, now)
 					if err != nil {
 						return err
 					}

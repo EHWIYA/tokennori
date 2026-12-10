@@ -352,6 +352,9 @@ func build(db *sql.DB, c config.Config, now time.Time, cloud bool) (Data, error)
 			rows.Close()
 			return d, err
 		}
+		if c.Hidden(source, id) {
+			continue
+		}
 		l.Source = source
 		l.account = id
 		l.Kind = kind(mins)
@@ -449,6 +452,9 @@ func build(db *sql.DB, c config.Config, now time.Time, cloud bool) (Data, error)
 		if err = rows.Scan(&source, &id, &model, &ts, &n.Input, &n.CachedInput, &n.CacheWrite, &n.Output, &n.Reasoning, &cwd); err != nil {
 			rows.Close()
 			return d, err
+		}
+		if c.Hidden(source, id) {
+			continue
 		}
 		n.Count = 1
 		a, tool := get(source, id)

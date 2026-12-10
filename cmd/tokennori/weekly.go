@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/EHWIYA/tokennori/internal/config"
 	"github.com/EHWIYA/tokennori/internal/push"
 	"github.com/EHWIYA/tokennori/internal/store"
 	"github.com/EHWIYA/tokennori/internal/web"
@@ -27,11 +28,12 @@ func weeklyBoundary(now time.Time, zone string) (time.Time, error) {
 	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, loc), nil
 }
 
-func weeklyMessage(db *sql.DB, d web.Data, end, now time.Time) (push.Message, error) {
+func weeklyMessage(db *sql.DB, d web.Data, c config.Config, end, now time.Time) (push.Message, error) {
 	start := end.AddDate(0, 0, -7)
+	hide, hideArgs := c.HiddenFilter()
 	var count int64
 	var output sql.NullInt64
-	err := db.QueryRow("SELECT count(*),sum(output) FROM usage WHERE ts>=? AND ts<?", start.Unix(), end.Unix()).Scan(&count, &output)
+	err := db.QueryRow("SELECT count(*),sum(output) FROM usage WHERE ts>=? AND ts<?"+hide, append([]any{start.Unix(), end.Unix()}, hideArgs...)...).Scan(&count, &output)
 	if err != nil {
 		return push.Message{}, err
 	}
@@ -44,7 +46,7 @@ func weeklyMessage(db *sql.DB, d web.Data, end, now time.Time) (push.Message, er
 	// CASE의 NULL은 평균에서 제외된다. 확인한 0%는 평균과 건수 모두에 들어간다.
 	err = db.QueryRow(`SELECT count(*),count(leftover),avg(leftover) FROM
  (SELECT CASE WHEN resets_at-observed_at BETWEEN 0 AND ? THEN 100-used END AS leftover
- FROM official_periods WHERE resets_at>=? AND resets_at<?)`, store.EndObservationSeconds, start.Unix(), end.Unix()).Scan(&closed, &known, &remaining)
+ FROM official_periods WHERE resets_at>=? AND resets_at<?`+hide+`)`, append([]any{store.EndObservationSeconds, start.Unix(), end.Unix()}, hideArgs...)...).Scan(&closed, &known, &remaining)
 	if err != nil {
 		return push.Message{}, err
 	}

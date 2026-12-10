@@ -345,3 +345,46 @@ func TestOfficialStatus(t *testing.T) {
 		t.Fatal(string(b), err)
 	}
 }
+
+func TestHiddenAccountLeavesScreen(t *testing.T) {
+	dir := t.TempDir()
+	s, err := store.Open(filepath.Join(dir, "fake.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	now := time.Date(2026, 11, 24, 12, 0, 0, 0, time.UTC)
+	tx, err := s.DB.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{".claude-a", ".claude-b"} {
+		if _, err = store.PutUsage(tx, store.Usage{Source: "claude", Account: id, Key: id, Model: "model-a", TS: now.Unix(), Output: 10}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err = store.PutLimit(tx, store.Limit{Source: "claude", Account: id, ID: "claude", Window: "week", Minutes: 10080, Used: 11, ResetsAt: now.Unix() + 100, ObservedAt: now.Unix()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err = tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	home := t.TempDir()
+	cfg := filepath.Join(home, "config.json")
+	os.WriteFile(cfg, []byte(`{"timezone":"UTC","skip_auto_discovery":true,"claude":[{"home":"~/.claude-a","name":"계정 A"},{"home":"~/.claude-b","name":"계정 B","hidden":true}]}`), 0600)
+	c, err := config.Load(cfg, home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := Build(s.DB, c, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(d.Accounts) != 1 || d.Accounts[0].Name != "계정 A" {
+		names := []string{}
+		for _, a := range d.Accounts {
+			names = append(names, a.Name)
+		}
+		t.Fatalf("hidden account still shown: %v", names)
+	}
+}

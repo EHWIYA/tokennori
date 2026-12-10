@@ -179,6 +179,9 @@ func writeStatus(tx *sql.Tx, out io.Writer, c config.Config, now time.Time, raw 
 			rows.Close()
 			return err
 		}
+		if c.Hidden(source, account) {
+			continue
+		}
 		kind := windowName(mins)
 		if id != "codex" && id != "claude" {
 			kind += " (" + id + ")"
@@ -251,6 +254,9 @@ func writeStatus(tx *sql.Tx, out io.Writer, c config.Config, now time.Time, raw 
 			if err = rows.Scan(&source, &account, &model, &n[0], &n[1], &n[2], &n[3], &n[4]); err != nil {
 				rows.Close()
 				return err
+			}
+			if c.Hidden(source, account) {
+				continue
 			}
 			for i := range n {
 				total[i] += n[i]
