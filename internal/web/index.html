@@ -269,6 +269,16 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var
 </main><script src="badge.js"></script><script>
 'use strict';
 const cloudMode = document.documentElement.hasAttribute('data-cloud');
+// 공개 데모: 고정 가짜 데이터라 기준 시각을 데이터 생성 시각으로 두고, 새로 고침·알림·설치를 끈다.
+const demoMode = document.documentElement.hasAttribute('data-demo');
+const nowSec = () => demoMode && data ? data.generated_at : Date.now() / 1000;
+if (demoMode) {
+  document.title = 'Tokennori · 가짜 데이터 데모';
+  const note = document.createElement('p');
+  note.setAttribute('role', 'note');
+  note.textContent = '가짜 데이터로 만든 데모입니다. 실제 사용량이나 계정과 연결되지 않습니다.';
+  document.querySelector('.top').after(note);
+}
 if (cloudMode) document.getElementById('project-help').textContent = '계정·프로젝트·모델은 원래 이름 대신 가명으로 표시해요. 막대 색은 어느 계정으로 썼는지예요.';
 let data, selected = '7d';
 try { selected = localStorage.getItem('period') || '7d' } catch (_) {}
@@ -553,7 +563,7 @@ function mixBar(entries, colorOf) {
 }
 function totalLine(buckets) {
   // 지나간 칸만 쓴다(오늘은 아직 오지 않은 시간 제외).
-  const vals = buckets.filter(b => b.start <= Date.now() / 1000).map(b => b.total), max = Math.max(0, ...vals);
+  const vals = buckets.filter(b => b.start <= nowSec()).map(b => b.total), max = Math.max(0, ...vals);
   const s = svg('svg', { viewBox: '0 0 120 40', class: 'tline', 'aria-hidden': 'true', preserveAspectRatio: 'none' });
   if (!max || vals.length < 2) return s;
   const xy = vals.map((v, k) => [k / (vals.length - 1) * 120, 38 - v / max * 34]);
@@ -649,7 +659,7 @@ function renderTrend(T) {
   cols.setAttribute('aria-label', (hourly ? '시간별' : '날짜별') + ' 출력 그래프, 가장 높은 칸 ' + num(max));
   if (max) {
     // 오늘은 아직 오지 않은 시간을 빼고 평균을 낸다.
-    const avg = T.cur / Math.max(1, T.buckets.filter(b => b.start <= Date.now() / 1000).length);
+    const avg = T.cur / Math.max(1, T.buckets.filter(b => b.start <= nowSec()).length);
     const hl = el('div', undefined, 'hl');
     hl.style.bottom = (avg / max * 100) + '%';
     hl.append(el('span', '평균 ' + num(avg)));
@@ -835,11 +845,11 @@ function syncJump() {
 }
 function render() {
   if (!data.periods.some(p => p.id === selected)) selected = '7d';
-  const now = Date.now() / 1000;
-  if (!cloudMode) globalThis.syncAppBadge?.(navigator, data.urgent_until);
+  const now = nowSec();
+  if (!cloudMode && !demoMode) globalThis.syncAppBadge?.(navigator, data.urgent_until);
   const since = data.last_collect == null ? null : now - data.last_collect;
   const updated = document.getElementById('updated');
-  updated.textContent = since == null ? '수집 기록 없음' : since < 60 ? '방금 갱신' : dur(since) + ' 전 갱신';
+  updated.textContent = demoMode ? '고정 예시 데이터' : since == null ? '수집 기록 없음' : since < 60 ? '방금 갱신' : dur(since) + ' 전 갱신';
   updated.title = hhmm(data.generated_at) + ' 기준';
   document.getElementById('warning').classList.toggle('hidden', data.last_collect == null || now - data.last_collect <= 1800);
   const nav = document.getElementById('periods');
@@ -907,9 +917,9 @@ async function refresh() {
     const changed = !data || fresh.generated_at !== data.generated_at;
     data = fresh;
     if (changed) render();
-    else if (!cloudMode) globalThis.syncAppBadge?.(navigator, data.urgent_until);
+    else if (!cloudMode && !demoMode) globalThis.syncAppBadge?.(navigator, data.urgent_until);
     if (cloudMode) document.documentElement.classList.add('cloud-ready');
-    else pushInit().catch(() => {});
+    else if (!demoMode) pushInit().catch(() => {});
     document.getElementById('error').textContent = '';
   } catch (e) {
     if (cloudMode && request !== cloudRequest) return;
@@ -917,19 +927,19 @@ async function refresh() {
     if (cloudMode) clearCloud();
     else if (data) render();
   }
-  schedule(nextCheck());
+  if (!demoMode) schedule(nextCheck());
 }
 // 바로가기 줄이 위에 붙었을 때만 아래 선을 긋는다.
 new IntersectionObserver(([e]) => document.getElementById('jump').classList.toggle('stuck', e.intersectionRatio < 1), { threshold: 1, rootMargin: '-1px 0px 0px 0px' }).observe(document.getElementById('jump'));
 refresh();
 setInterval(() => { if (data && !document.hidden) render() }, 60000);
-document.addEventListener('visibilitychange', () => { if (document.hidden) schedule(0); else refresh() });
+document.addEventListener('visibilitychange', () => { if (demoMode) return; if (document.hidden) schedule(0); else refresh() });
 if (cloudMode) {
   window.addEventListener('pagehide', () => { ++cloudRequest; clearCloud(); });
   window.addEventListener('pageshow', e => { if (e.persisted) refresh(); });
 }
 // 홈 화면 설치·끊김 대비. 실패해도 화면은 그대로 쓴다.
-if (!cloudMode && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (!cloudMode && !demoMode && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 // 한도 알림: data.json에 공개 키가 있을 때만(수집기 설정 push) 버튼을 보여 준다.
 const push = {ready: false, synced: false};

@@ -1,0 +1,11 @@
+# 휴대폰 알림 구독을 받는 주소. 요청이 올 때만 tokennori-push.service를 켠다.
+# nginx가 /push/를 이 주소로 넘긴다(localhost만). 해제는 install.sh --uninstall.
+[Unit]
+Description=Tokennori 알림 구독 수신 소켓
+
+[Socket]
+ListenStream=127.0.0.1:48720
+NoDelay=true
+
+[Install]
+WantedBy=sockets.target

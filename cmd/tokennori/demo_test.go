@@ -51,6 +51,27 @@ func TestDemo(t *testing.T) {
 	}
 }
 
+func TestDemoStatic(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	dir := t.TempDir()
+	var out, errs bytes.Buffer
+	if code := run([]string{"demo", "--static", "--web-dir", dir}, &out, &errs); code != 0 {
+		t.Fatalf("종료 %d: %s", code, errs.String())
+	}
+	page, err := os.ReadFile(filepath.Join(dir, "index.html"))
+	if err != nil || !bytes.Contains(page, []byte(`<html lang="ko" data-demo>`)) {
+		t.Fatalf("데모 표시 없음: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "sw.js")); !os.IsNotExist(err) {
+		t.Fatalf("정적 데모에 서비스 워커가 남음: %v", err)
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "data.json"))
+	if err != nil || bytes.Contains(data, []byte("push_key")) {
+		t.Fatalf("정적 데모 데이터: %v", err)
+	}
+}
+
 func TestDemoFixture(t *testing.T) {
 	now, err := time.Parse(time.RFC3339, "2026-01-15T09:00:00+09:00")
 	if err != nil {

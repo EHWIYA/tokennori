@@ -3,6 +3,7 @@ package cloud
 import (
 	"bytes"
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -47,16 +48,15 @@ func TestProtectedSnapshotLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { db.Close() }()
-	token := strings.Repeat("w", 32)
 	h := func() http.Handler {
-		return Handler{Store: db, WriterToken: token, AllowViewer: func(r *http.Request) bool { return r.Header.Get("X-Test-Viewer") == "synthetic" }, Now: func() time.Time { return now.Add(time.Hour) }}
+		return Handler{Store: db, AllowViewer: func(r *http.Request) bool { return r.Header.Get("X-Test-Viewer") == "synthetic" }}
 	}
-	request := func(method, path string, b []byte, writer, viewer bool, want int) *httptest.ResponseRecorder {
+	request := func(method, path string, b []byte, auth, viewer bool, want int) *httptest.ResponseRecorder {
 		t.Helper()
 		req := httptest.NewRequest(method, path, bytes.NewReader(b))
 		req.Header.Set("Content-Type", "application/json")
-		if writer {
-			req.Header.Set("Authorization", "Bearer "+token)
+		if auth {
+			req.Header.Set("Authorization", "Bearer "+strings.Repeat("w", 32))
 		}
 		if viewer {
 			req.Header.Set("X-Test-Viewer", "synthetic")
@@ -71,19 +71,28 @@ func TestProtectedSnapshotLifecycle(t *testing.T) {
 	request("GET", "/", nil, false, false, 403)
 	request("GET", ReadPath, nil, true, true, 403)
 	request("GET", ReadPath, nil, false, true, 404)
-	request("POST", WritePath, first, false, true, 401)
-	request("POST", WritePath, []byte(`{"raw":"synthetic"}`), true, false, 400)
-	request("POST", WritePath, make([]byte, web.MaxCloudBytes+1), true, false, 413)
-	tls := httptest.NewTLSServer(h())
-	defer tls.Close()
-	p := Publisher{URL: tls.URL + WritePath, Token: token, client: tls.Client()}
-	if err := p.Send(context.Background(), first); err != nil {
-		t.Fatal(err)
+	// The hosted viewer has no write route, with or without a token.
+	request("POST", "/api/snapshot", first, true, false, 403)
+	request("POST", "/api/snapshot", first, false, true, 405)
+	request("POST", ReadPath, first, false, true, 405)
+	ctx, at := context.Background(), now.Add(time.Hour)
+	save := func(b []byte, want error) {
+		t.Helper()
+		if err := Save(ctx, db, b, at); !errors.Is(err, want) {
+			t.Fatalf("save: %v want %v", err, want)
+		}
 	}
-	request("POST", WritePath, first, true, false, 204)
-	request("POST", WritePath, next, true, false, 204)
-	request("POST", WritePath, first, true, false, 409)
-	request("POST", WritePath, conflict, true, false, 409)
+	save([]byte(`{"raw":"synthetic"}`), ErrInvalid)
+	save(make([]byte, web.MaxCloudBytes+1), ErrInvalid)
+	save(nil, ErrInvalid)
+	if err := Save(ctx, db, next, now); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("future snapshot accepted: %v", err)
+	}
+	save(first, nil)
+	save(first, nil) // identical retry
+	save(next, nil)
+	save(first, ErrConflict)
+	save(conflict, ErrConflict)
 	if err = db.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -104,20 +113,22 @@ func TestProtectedSnapshotLifecycle(t *testing.T) {
 	request("GET", "/manifest.json", nil, false, true, 200)
 }
 
-func TestTransportDoesNotFollowRedirectOrRetry(t *testing.T) {
-	calls := 0
-	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		calls++
-		if r.URL.Path != WritePath || r.Header.Get("Authorization") != "Bearer "+strings.Repeat("x", 32) {
-			t.Error("unexpected request")
-			return
+func TestValidDatabaseURL(t *testing.T) {
+	for dsn, want := range map[string]bool{
+		"postgresql://writer:secret@example.com/app?sslmode=verify-full":    true,
+		"postgres://writer:secret@example.com:5432/app?sslmode=verify-full": true,
+		"postgresql://writer:secret@example.com/app?sslmode=require":        false,
+		"postgresql://writer:secret@example.com/app":                        false,
+		"postgresql://writer@example.com/app?sslmode=verify-full":           false,
+		"postgresql://example.com/app?sslmode=verify-full":                  false,
+		"https://writer:secret@example.com/app?sslmode=verify-full":         false,
+		"": false,
+	} {
+		if ValidDatabaseURL(dsn) != want {
+			t.Errorf("%q: want %v", dsn, want)
 		}
-		w.Header().Set("Location", "/elsewhere")
-		w.WriteHeader(307)
-	}))
-	defer server.Close()
-	p := Publisher{URL: server.URL + WritePath, Token: strings.Repeat("x", 32), client: server.Client()}
-	if p.Send(context.Background(), []byte(`{}`)) == nil || calls != 1 {
-		t.Fatalf("wanted one unsuccessful attempt, got %d", calls)
+	}
+	if err := Publish(context.Background(), "postgresql://example.com/app", []byte(`{}`)); !errors.Is(err, ErrConfig) {
+		t.Fatalf("invalid URL must not connect: %v", err)
 	}
 }
