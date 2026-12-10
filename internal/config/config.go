@@ -15,6 +15,9 @@ type Account struct {
 	Name      string            `json:"name"`
 	ID        string            `json:"-"`
 	Providers map[string]string `json:"providers,omitempty"`
+	// StoreID는 기록을 묶는 계정 키다. 비우면 홈 폴더 이름을 쓴다.
+	// 홈 폴더를 옮겨도 예전 키를 적어 두면 기록이 이어지고 중복 집계되지 않는다.
+	StoreID string `json:"id,omitempty"`
 }
 
 // Price는 100만 토큰당 USD다. nil은 미설정이고 명시한 0은 무료다.
@@ -93,6 +96,9 @@ func Load(path, home string) (Config, error) {
 		}
 		seen[a.Home] = true
 		a.ID = filepath.Base(a.Home)
+		if a.StoreID != "" {
+			a.ID = a.StoreID
+		}
 		if hermesAccounts && a.ID == ".hermes" {
 			a.ID = "default"
 		}

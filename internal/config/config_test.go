@@ -42,6 +42,19 @@ func TestMoreDiscovery(t *testing.T) {
 	}
 }
 
+func TestMovedHomeKeepsStoreID(t *testing.T) {
+	h := t.TempDir()
+	if e := os.MkdirAll(filepath.Join(h, "profiles", "codex", "b", "sessions"), 0700); e != nil {
+		t.Fatal(e)
+	}
+	p := filepath.Join(h, "config.json")
+	os.WriteFile(p, []byte(`{"codex":[{"home":"~/profiles/codex/b","name":"계정 B","id":".codex-b"}],"skip_auto_discovery":true}`), 0600)
+	c, e := Load(p, h)
+	if e != nil || len(c.Codex) != 1 || c.Codex[0].ID != ".codex-b" || c.Codex[0].Home != filepath.Join(h, "profiles", "codex", "b") {
+		t.Fatalf("%+v %v", c.Codex, e)
+	}
+}
+
 func TestLabelTool(t *testing.T) {
 	c := Config{Codex: []Account{{ID: "c", Name: "계정 A"}}}
 	for _, tc := range []struct{ source, id, name, tool string }{
