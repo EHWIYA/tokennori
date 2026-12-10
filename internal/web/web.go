@@ -521,7 +521,7 @@ func build(db *sql.DB, c config.Config, now time.Time, cloud bool) (Data, error)
 			return d, err
 		}
 		parts := strings.SplitN(key, ":", 3)
-		if len(parts) != 3 {
+		if len(parts) != 3 || c.Hidden(parts[1], parts[2]) {
 			continue
 		}
 		checked[key] = true

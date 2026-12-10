@@ -2,6 +2,7 @@ package web
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -366,6 +367,9 @@ func TestHiddenAccountLeavesScreen(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	if _, err = tx.Exec(`INSERT INTO meta(key,value) VALUES('official_status:claude:.claude-b','{"at":1,"since":1,"ok":false,"message":"로그인 만료"}')`); err != nil {
+		t.Fatal(err)
+	}
 	if err = tx.Commit(); err != nil {
 		t.Fatal(err)
 	}
@@ -379,6 +383,11 @@ func TestHiddenAccountLeavesScreen(t *testing.T) {
 	d, err := Build(s.DB, c, now)
 	if err != nil {
 		t.Fatal(err)
+	}
+	for _, f := range d.Failures {
+		if strings.Contains(fmt.Sprintf("%+v", f), "계정 B") || strings.Contains(fmt.Sprintf("%+v", f), ".claude-b") {
+			t.Fatalf("hidden account failure shown: %+v", f)
+		}
 	}
 	if len(d.Accounts) != 1 || d.Accounts[0].Name != "계정 A" {
 		names := []string{}
